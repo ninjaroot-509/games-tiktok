@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sumo Smash - Batay nan arèn sou TikTok an dirèk</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; width: 100vw; height: 100vh; }
+
+    /* Portrait game frame — 9:16 centered with black bars */
+    .game-frame {
+      position: relative;
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+
+    /* Loading screen */
+    #loadingScreen {
+      position: absolute; inset: 0; z-index: 1000;
+      background: linear-gradient(135deg, #1a0a0a 0%, #2a1010 50%, #1a0000 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; transition: opacity 0.8s;
+    }
+    #loadingScreen.hidden { opacity: 0; pointer-events: none; }
+    #loadingScreen h1 { font-size: 2.8em; margin-bottom: 4px; text-shadow: 0 0 30px rgba(255,68,68,0.6); color: #ff4444; }
+    #loadingScreen .subtitle { font-size: 1.1em; color: #ff8800; margin-bottom: 25px; font-weight: 600; }
+    .progress-bar { width: 280px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #ff4444, #ff8800); width: 0%; transition: width 0.3s; border-radius: 3px; }
+    #loadingText { margin-top: 12px; font-size: 0.85em; color: #888; }
+
+    /* HUD - top bar */
+    #topBar {
+      position: absolute; top: 10px; left: 12px; right: 12px; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .top-pill {
+      background: rgba(0,0,0,0.65); backdrop-filter: blur(10px);
+      border-radius: 16px; padding: 5px 14px; border: 1px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; color: #fff; font-weight: 600;
+    }
+    .top-pill .label { color: #888; font-weight: 400; font-size: 10px; }
+    .top-pill.live { border-color: rgba(255,68,68,0.5); }
+    .live-dot { width: 7px; height: 7px; background: #ff4444; border-radius: 50%; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .top-center {
+      display: flex; gap: 10px; align-items: center;
+    }
+    .round-pill {
+      background: rgba(255,68,68,0.2); border: 1px solid rgba(255,68,68,0.4);
+      border-radius: 16px; padding: 5px 14px;
+      font-size: 13px; color: #ff8800; font-weight: 700;
+    }
+    .timer-pill {
+      background: rgba(0,0,0,0.7); border: 1px solid rgba(255,136,0,0.4);
+      border-radius: 16px; padding: 5px 14px;
+      font-size: 18px; color: #fff; font-weight: 900;
+      min-width: 50px; text-align: center;
+    }
+    .timer-pill.urgent { color: #ff4444; animation: timerPulse 0.5s infinite; }
+    @keyframes timerPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+    /* Leaderboard - top right under topBar */
+    #leaderboard {
+      position: absolute; top: 44px; right: 8px; z-index: 100;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+      border-radius: 12px; padding: 6px 8px; border: 1px solid rgba(255,68,68,0.2);
+      width: 150px; max-height: 25%; overflow-y: auto; pointer-events: none;
+    }
+    #leaderboard::-webkit-scrollbar { width: 0; }
+    .lb-title {
+      font-size: 9px; color: #ff8800; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; margin-bottom: 4px; display:flex; justify-content:space-between; align-items:center;
+    }
+    .lb-row {
+      display: flex; align-items: center; gap: 4px; padding: 4px 0;
+      font-size: 11px; color: #fff;
+    }
+    .lb-rank { width: 18px; text-align: center; font-weight: 700; color: #ff8800; }
+    .lb-player { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .lb-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lb-score { color:#ffdb81; font-weight:800; font-variant-numeric:tabular-nums; }
+    .lb-meta { color:#b5a59a; font-size:8px; }
+    .lb-title small { color:#b5a59a; font-size:7px; letter-spacing:.5px; }
+    .lb-empty { color:#a49589; font-size:9px; padding:5px 0; }
+
+    /* Round banner — big centered text */
+    #roundBanner {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 200; pointer-events: none; text-align: center;
+      opacity: 0; transition: opacity 0.3s;
+    }
+    #roundBanner.show { opacity: 1; }
+    #roundBanner h1 {
+      font-size: 2.8em; font-weight: 900; color: #fff;
+      text-shadow: 0 0 40px rgba(255,68,68,0.8), 0 4px 20px rgba(0,0,0,0.8);
+      animation: bannerPop 0.4s ease-out;
+    }
+    #roundBanner h2 {
+      font-size: 1.2em; color: #ff8800; font-weight: 700;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    }
+    @keyframes bannerPop { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* Notifications — left side */
+    #notifications {
+      position: absolute; bottom: 200px; left: 8px; z-index: 100;
+      display: flex; flex-direction: column; gap: 3px;
+      pointer-events: none; max-width: 65%;
+    }
+    .notif {
+      padding: 4px 10px; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+      border-radius: 10px; border: 1px solid rgba(255,68,68,0.3);
+      animation: slideIn 0.3s ease-out, fadeOut 0.5s ease-in 3.5s forwards;
+      font-size: 11px; color: #fff; line-height: 1.3;
+    }
+    .notif strong { color: #ff8800; }
+    .notif.out { border-color: rgba(255,68,68,0.6); background: rgba(255,68,68,0.15); }
+    .notif.out strong { color: #ff4444; }
+    .notif.gift { border-color: rgba(255,136,0,0.5); background: rgba(255,136,0,0.1); }
+    .notif.power { border-color: rgba(255,200,0,0.5); background: rgba(255,200,0,0.1); }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+
+    /* Guide panel — top left under fighter counter */
+    #guidePanel {
+      position: absolute; left: 8px; top: 44px;
+      z-index: 100; pointer-events: none;
+      display: flex; flex-direction: column; gap: 3px; width: 110px;
+    }
+    .guide-item {
+      background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
+      border-radius: 8px; padding: 4px 6px;
+      border: 1px solid rgba(255,255,255,0.06);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .guide-icon { font-size: 12px; width: 16px; text-align: center; flex-shrink: 0; }
+    .guide-label { font-size: 9px; color: #ff8800; font-weight: 700; line-height: 1; }
+    .guide-desc { font-size: 8px; color: #999; line-height: 1.1; }
+    .guide-divider { height: 1px; background: rgba(255,136,0,0.15); margin: 1px 0; }
+    .guide-gift {
+      background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
+      border-radius: 8px; padding: 3px 6px;
+      border: 1px solid rgba(255,136,0,0.12);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .guide-gift .g-tier { font-size: 8px; color: #ff8800; font-weight: 700; white-space: nowrap; }
+    .guide-gift .g-name { font-size: 8px; color: #ccc; }
+    @keyframes tipIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Power flash overlay */
+    #powerFlash {
+      position: absolute; inset: 0; z-index: 150; pointer-events: none;
+      background: radial-gradient(circle, rgba(255,68,68,0.3), transparent 70%);
+      opacity: 0; transition: opacity 0.15s;
+    }
+    #powerFlash.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="game-frame">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen">
+      <h1>SUMO SMASH</h1>
+      <div class="subtitle">Pouse yo deyò arèn nan!</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div id="loadingText">Ap chaje jwèt la...</div>
+    </div>
+
+    <!-- HUD -->
+    <div id="topBar">
+      <div class="top-pill live">
+        <div class="live-dot"></div>
+        <span id="playerCount">0</span>
+        <span class="label">jwè</span>
+      </div>
+      <div class="top-center">
+        <div class="round-pill" id="roundInfo">N AP TANN</div>
+        <div class="timer-pill" id="roundTimer">--</div>
+      </div>
+      <div class="top-pill">
+        <span class="label">an jwèt</span>
+        <span id="aliveCount">0</span>
+      </div>
+    </div>
+
+    <!-- Leaderboard -->
+    <div id="leaderboard">
+      <div class="lb-title"><span>TOP LIVE</span><small>PWEN</small></div>
+      <div id="lbRows"></div>
+    </div>
+
+    <!-- Round Banner -->
+    <div id="roundBanner">
+      <h1 id="bannerTitle"></h1>
+      <h2 id="bannerSub"></h2>
+    </div>
+
+    <!-- Notifications -->
+    <div id="notifications"></div>
+
+    <!-- Guide Panel — top left under fighter counter -->
+    <div id="guidePanel">
+      <div class="guide-item" style="border-color: rgba(68,255,68,0.4); background: rgba(68,255,68,0.15);">
+        <div class="guide-icon">🎮</div>
+        <div><div class="guide-label" style="color:#44ff44;">ANTRE OTOMATIK</div><div class="guide-desc">antre nan dirèk la = jwe!</div></div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon">❤️</div>
+        <div><div class="guide-label">TAPOTÉ</div><div class="guide-desc">GWO pouse!</div></div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon">💬</div>
+        <div><div class="guide-label">KÒMANTÉ</div><div class="guide-desc">Eskive!</div></div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon">➕</div>
+        <div><div class="guide-label">ABÒNÉ</div><div class="guide-desc">+Fòs</div></div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon">🔄</div>
+        <div><div class="guide-label">PATAJE</div><div class="guide-desc">Pwoteksyon</div></div>
+      </div>
+      <div class="guide-divider"></div>
+      <div class="guide-gift">
+        <div class="g-tier">🎁 1-10</div>
+        <div class="g-name">Plis fòs</div>
+      </div>
+      <div class="guide-gift">
+        <div class="g-tier">🎁 11-99</div>
+        <div class="g-name">Gwo kou</div>
+      </div>
+      <div class="guide-gift">
+        <div class="g-tier">🎁 100+</div>
+        <div class="g-name">Ond chòk</div>
+      </div>
+      <div class="guide-gift">
+        <div class="g-tier">🎁 500+</div>
+        <div class="g-name">ESKPLOZÉ!!!!</div>
+      </div>
+    </div>
+
+    <!-- Voice Commentary Indicator -->
+    <div id="voiceIndicator" style="display:none; position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.7); border:1px solid #ec4899; border-radius:20px; padding:6px 14px; font-size:12px; color:#ec4899; pointer-events:none; white-space:nowrap;">
+      <span id="voiceSpeakerIcon" style="margin-right:4px;">🎙️</span>
+      <span id="voiceStatusText">Vwa pare</span>
+    </div>
+
+    <!-- Voice Commentary Text (shows what AI is saying) -->
+    <div id="voiceSubtitle" style="display:none; position:absolute; bottom:44px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.85); border-radius:12px; padding:8px 16px; font-size:13px; color:#fff; max-width:80%; text-align:center; pointer-events:none; line-height:1.4;"></div>
+
+    <!-- Power Flash -->
+    <div id="powerFlash"></div>
+    <div id="hostAnnouncement" role="status"></div>
+    <div id="pauseOverlay" hidden><strong>JWÈT LA SOU POZ</strong><span>N ap retounen talè!</span></div>
+  </div>
+
+  <button class="host-panel-toggle music-toggle" data-panel-toggle="musicPanel" aria-controls="musicPanel" aria-expanded="false">♫ Mizik</button>
+  <button class="host-panel-toggle game-toggle" data-panel-toggle="debugPanel" aria-controls="debugPanel" aria-expanded="false">⚙ Kontwòl</button>
+
+  <aside id="musicPanel" class="host-panel" aria-label="Mizik ak son">
+    <header class="host-panel-header"><span class="host-eyebrow">ANBYANS LIVE LA</span><h2>Mizik & son</h2><p>Mete ritm lan jan ou vle.</p></header>
+    <section class="host-section">
+      <label class="file-picker" for="musicFiles">＋ Chwazi mizik ou</label>
+      <input id="musicFiles" class="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" multiple>
+      <p class="host-hint">Ou ka chwazi plizyè fichye son sou òdinatè ou.</p>
+      <div class="music-now"><span class="host-eyebrow">MIZIK KOUNYE A</span><strong id="musicTrackName">Pa gen mizik chwazi</strong><span id="musicStatus" role="status">Chwazi yon mizik pou kòmanse</span></div>
+      <label class="sr-only" for="musicSeek">Avanse oswa retounen nan mizik la</label>
+      <input id="musicSeek" type="range" min="0" max="1" step="0.1" value="0" disabled>
+      <div id="musicTime" class="time-label">0:00 / 0:00</div>
+      <div class="host-buttons music-transport">
+        <button id="musicPrevBtn" class="host-btn" aria-label="Mizik anvan">⏮</button>
+        <button id="musicPlayBtn" class="host-btn primary" disabled>▶ Jwe</button>
+        <button id="musicNextBtn" class="host-btn" aria-label="Pwochen mizik">⏭</button>
+      </div>
+      <div class="host-buttons"><button id="musicBackBtn" class="host-btn">−10 s</button><button id="musicStopBtn" class="host-btn">■ Kanpe</button><button id="musicForwardBtn" class="host-btn">+10 s</button></div>
+      <label for="musicPlaylist" class="host-label">Lis mizik ou</label>
+      <select id="musicPlaylist" size="3" aria-label="Chwazi yon mizik nan lis la"></select>
+      <label class="host-check"><input id="musicLoop" type="checkbox" checked> Repete lis mizik la</label>
+    </section>
+    <section class="host-section">
+      <h3>Volim yo</h3>
+      <label class="volume-label" for="musicVolume">Mizik <output id="musicVolumeValue">25%</output></label><input id="musicVolume" type="range" min="0" max="100" value="25">
+      <label class="volume-label" for="effectsVolume">Efè jwèt <output id="effectsVolumeValue">60%</output></label><input id="effectsVolume" type="range" min="0" max="100" value="60">
+      <label class="volume-label" for="commentaryVolume">Vwa kòmantè <output id="commentaryVolumeValue">75%</output></label><input id="commentaryVolume" type="range" min="0" max="100" value="75">
+      <label class="host-check"><input id="musicDuck" type="checkbox" checked> Bese mizik lè vwa a ap pale</label>
+      <button id="masterMuteBtn" class="host-btn full" aria-pressed="false">Koupe tout son</button>
+    </section>
+  </aside>
+
+  <aside id="debugPanel" class="host-panel" aria-label="Kontwòl animatè a">
+    <header class="host-panel-header"><span class="host-eyebrow">SE OU KI MET ANBYANS LAN</span><h2>Kontwòl live la</h2><p id="hostConnection" role="status">Ap konekte ak sèvè a…</p></header>
+    <section class="host-section">
+      <div class="host-game-status"><strong id="hostRoundState">N ap tann jwè</strong><span id="hostRoundNumber">Manch 0</span><span id="hostPlayerStats">0 jwè · 0 an jwèt</span></div>
+      <div class="host-buttons"><button id="gamePauseBtn" class="host-btn" data-host-action="pause" aria-pressed="false">Ⅱ Poz jwèt</button><button id="gameNextBtn" class="host-btn primary" data-host-action="next">Pwochen manch</button></div>
+      <label for="gameSeek" class="host-label">Pwogrè manch lan</label><input id="gameSeek" type="range" min="0" max="90" value="0" step="1" disabled>
+      <div id="gameTime" class="time-label">Manch lan poko kòmanse</div>
+      <div class="host-buttons"><button id="gameBackBtn" class="host-btn" data-host-action="back">Retounen 10 s</button><button id="gameForwardBtn" class="host-btn" data-host-action="forward">Avanse 10 s</button></div>
+      <div class="host-fields"><label>Dire pwochen manch<select id="roundDurationSelect"><option value="45">45 segonn</option><option value="60">1 minit</option><option value="90" selected>1 minit 30</option><option value="120">2 minit</option><option value="180">3 minit</option></select></label><label>Minimòm jwè<select id="minimumPlayersSelect"><option value="1" selected>1 jwè</option><option value="2">2 jwè</option><option value="3">3 jwè</option><option value="4">4 jwè</option><option value="5">5 jwè</option></select></label></div>
+    </section>
+    <section class="host-section">
+      <h3>Pale ak piblik la</h3>
+      <form id="hostMessageForm"><label class="sr-only" for="hostMessage">Mesaj pou ekran jwèt la</label><textarea id="hostMessage" maxlength="120" rows="2" placeholder="Ekri yon mesaj pou moun yo…"></textarea><button type="submit" class="host-btn full">Afiche mesaj la</button></form>
+      <div class="host-buttons"><button class="host-btn" data-host-message="Tapote ekran an pou pouse! Ann wè kiyès ki pi fò!">Tapote!</button><button class="host-btn" data-host-message="Pataje live la! Envite zanmi ou vin jwe avèk nou!">Pataje!</button><button class="host-btn" data-host-message="Bravo chanpyon an! Kiyès k ap genyen pwochen manch lan?">Bravo!</button></div>
+      <label class="host-check"><input id="autoTips" type="checkbox"> Afiche konsèy otomatik chak 35 s</label>
+      <button class="host-btn full" data-host-action="clear-message">Retire mesaj la</button>
+    </section>
+    <section class="host-section"><h3>Kamera & jwè</h3><p class="host-hint">Klike yon non pou suiv li. Reklike pou wè tout arèn nan.</p><div id="focusButtons" class="host-buttons wrap"></div><div class="host-buttons"><button class="host-btn" data-host-action="wide-camera">Wè tout arèn nan</button><button class="host-btn" id="autoCamBtn" onclick="window._debugAction('autocam')">Kamera oto: WI</button></div><div id="animSection" style="display:none;"><div class="debug-title">MOUVMAN</div><div id="animButtons" class="host-buttons wrap"></div></div></section>
+    <section class="host-section"><h3>Kòmantè an kreyòl</h3><div class="host-buttons"><button class="host-btn" id="voiceToggleBtn" onclick="window._toggleVoice()">Vwa: NON</button><button class="host-btn" onclick="window._testVoice()">Teste vwa</button></div></section>
+    <details class="host-section"><summary>Zouti tès</summary><p class="host-hint">Ajoute pèsonaj ak aksyon pou eseye jwèt la.</p><div id="spawnButtons" class="host-buttons wrap"></div><div class="host-buttons wrap"><button class="dbtn" onclick="window._debugAction('like')">Renmen (L)</button><button class="dbtn" onclick="window._debugAction('gift')">Kado (B)</button><button class="dbtn" onclick="window._debugAction('kill')">Elimine (K)</button><button class="dbtn" onclick="window._debugAction('auto')">Otomatik (A)</button><button class="dbtn" onclick="window._debugAction('shrink')">Redui arèn (S)</button></div></details>
+  </aside>
+  <style>
+    .host-panel { position:fixed; top:16px; bottom:16px; z-index:500; width:clamp(190px,calc((100vw - 100vh * 9 / 16) / 2 - 28px),300px); padding:18px; overflow-y:auto; display:flex; flex-direction:column; color:#f5eee9; background:linear-gradient(160deg,#211b1b,#121112); border:1px solid #3e3030; border-radius:18px; scrollbar-width:thin; scrollbar-color:#65443e transparent; box-shadow:0 16px 50px #0006; }
+    #musicPanel { left:16px; } #debugPanel { right:16px; }
+    .host-panel-header { padding-bottom:8px; } .host-panel h2 { font-size:22px; margin:5px 0; letter-spacing:-.5px; } .host-panel h3 { font-size:13px; margin-bottom:10px; }
+    .host-eyebrow { font-size:9px; font-weight:700; letter-spacing:1.5px; color:#ef9b77; } .host-panel-header p,.host-hint { font-size:11px; line-height:1.5; color:#b4a7a3; } .host-hint { margin:6px 0 10px; }
+    .host-section { border-top:1px solid #3a2c2b; padding-top:14px; margin-top:14px; } .host-section summary { font-size:12px; cursor:pointer; color:#b4a7a3; margin-bottom:10px; }
+    .host-btn,.dbtn,.file-picker { font:600 11px 'Segoe UI',sans-serif; color:#eee4df; border:1px solid #51403c; border-radius:9px; padding:9px 8px; background:#2a2221; cursor:pointer; line-height:1.3; text-align:center; transition:background .15s; }
+    .host-btn:hover,.dbtn:hover,.file-picker:hover { background:#44302b; border-color:#d68465; } .host-btn:disabled { opacity:.4; cursor:default; } .host-btn.primary,.file-picker { background:#e99b78; color:#211512; border-color:#e99b78; } .host-btn.primary:hover,.file-picker:hover { background:#f5af8e; color:#211512; }
+    .host-btn.full,.file-picker { display:block; width:100%; margin-top:8px; } .host-buttons { display:flex; gap:6px; margin-top:8px; } .host-buttons>* { flex:1; min-width:0; } .host-buttons.wrap { flex-wrap:wrap; } .host-buttons.wrap>* { flex:1 0 65px; }
+    .music-transport .primary { flex:2; } .music-now { display:flex; flex-direction:column; gap:6px; margin:16px 0 10px; } #musicTrackName { font-size:13px; overflow-wrap:anywhere; } #musicStatus { font-size:10px; color:#b4a7a3; }
+    .host-label { display:block; font-size:11px; color:#b4a7a3; margin:12px 0 6px; } .time-label { font-size:10px; text-align:right; color:#b4a7a3; font-variant-numeric:tabular-nums; margin-top:3px; }
+    .host-panel input[type=range] { display:block; width:100%; accent-color:#ed9b78; cursor:pointer; margin:8px 0; } .host-panel input[type=checkbox] { accent-color:#ed9b78; }
+    .host-panel select,.host-panel textarea { background:#181515; border:1px solid #51403c; color:#eee4df; border-radius:8px; padding:8px; font:11px 'Segoe UI',sans-serif; width:100%; } #musicPlaylist { margin-top:4px; } #musicPlaylist option { padding:5px; overflow:hidden; text-overflow:ellipsis; }
+    .volume-label { display:flex; justify-content:space-between; font-size:11px; margin-top:12px; } .volume-label output { color:#ef9b77; } .host-check { display:flex; align-items:center; gap:7px; font-size:10px; color:#c7b9b4; margin-top:12px; line-height:1.4; }
+    .host-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .host-fields label { font-size:10px; color:#b4a7a3; } .host-fields select { margin-top:5px; padding:6px 3px; }
+    .host-game-status { display:flex; flex-direction:column; gap:5px; padding:12px; background:#30211d; border:1px solid #754b39; border-radius:10px; } .host-game-status strong { font-size:13px; color:#f1b394; } .host-game-status span { font-size:11px; color:#cbb7ae; }
+    .debug-title { font-size:10px; color:#ef9b77; margin:10px 0 4px; } .audio-file-input,.sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    .file-picker:focus-within,.host-btn:focus-visible,.dbtn:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+    .host-panel-toggle { display:none; position:fixed; z-index:600; top:10px; padding:9px 12px; border:1px solid #6a4d42; border-radius:10px; color:#f1b394; background:#211b1b; cursor:pointer; } .music-toggle { left:10px; } .game-toggle { right:10px; }
+    #hostAnnouncement { position:absolute; left:12px; right:12px; bottom:90px; z-index:180; padding:12px 16px; border:1px solid #ef9b78; border-radius:14px; background:#201510ee; color:#ffe5cc; text-align:center; font-size:16px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; opacity:0; transition:opacity .2s; pointer-events:none; } #hostAnnouncement.show { opacity:1; }
+    #pauseOverlay { position:absolute; inset:0; z-index:220; background:#0009; color:#fff; flex-direction:column; align-items:center; justify-content:center; gap:8px; pointer-events:none; } #pauseOverlay:not([hidden]) { display:flex; } #pauseOverlay strong { font-size:24px; } #pauseOverlay span { font-size:14px; color:#f1b394; }
+    @media (max-aspect-ratio:4/3) { .host-panel { display:none; top:54px; bottom:12px; width:min(300px,calc(100vw - 24px)); z-index:500; } .host-panel.is-open { display:flex; } .host-panel-toggle { display:block; } #musicPanel { left:12px; } #debugPanel { right:12px; } }
+    body.capture .host-panel,body.capture .host-panel-toggle { display:none !important; }
+  </style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { createHostControls } from '/sumo-host.js';
+import { SumoScorebook } from '/sumo-scores.js';
+import { SUMO_AVATARS as MESHY_CHARACTERS } from '/sumo-avatars.js';
+import { createLiveSounds } from '/live-sounds.js';
+
+// ===== CONFIG =====
+const MAX_PLAYERS = 20;
+const ARENA_START_RADIUS = 15;
+const ARENA_END_RADIUS = 0.5;    // circle shrinks all the way down
+const ROUND_DURATION = 90;       // total round time in seconds
+let configuredRoundDuration = ROUND_DURATION;
+let activeRoundDuration = ROUND_DURATION;
+let gamePaused = false;
+const ROUND_COUNTDOWN = 5;
+let MIN_PLAYERS_TO_START = 1;
+const INTERMISSION_TIME = 8;
+const GRAVITY = 20;
+const BASE_PUSH = 2.5;
+const FRICTION = 0.92;
+const CHAR_SCALE = 1.0;
+
+// Meshy AI characters — per-character animation mapping (Meshy shuffles clip names!)
+// To add a new character: 1) add entry here 2) press T to spawn 3) use debug keys 1-G to identify anims 4) fill the animMap
+
+// Loaded Meshy data: { path, preloaded, animMap } keyed by id
+const meshyTemplates = {};
+
+// Display labels stay separate from the animation keys in the models.
+const ANIMATION_LABELS = {
+  idle: 'Kanpe', walk: 'Mache', run: 'Kouri', punch: 'Kout pwen',
+  hit: 'Pran kou', death: 'Tonbe', dance: 'Danse', slam: 'Gwo kou',
+  dodge: 'Eskive', block: 'Bare kou', spin: 'Vire', tantrum: 'Move san',
+  kick: 'Kout pye', groundslam: 'Gwo kou atè'
+};
+
+const CHAR_COLORS = [
+  0xff4444, 0xff8800, 0xffcc00, 0x44cc44, 0x4488ff, 0xaa44ff,
+  0xff44aa, 0x44ffcc, 0xff6600, 0x88ff44
+];
+
+// Guide panel is static HTML — no rotation needed
+
+// ===== THREE.JS SETUP =====
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x1a0a1e, 0.012);
+
+const aspect = 9 / 16;
+const camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 200);
+camera.position.set(0, 28, 14);
+camera.lookAt(0, 0, 0);
+
+// OrbitControls — manual mouse camera during gameplay
+const orbitControls = new OrbitControls(camera, canvas);
+orbitControls.target.set(0, 0, 0);
+orbitControls.enableDamping = true;
+orbitControls.dampingFactor = 0.12;
+orbitControls.maxPolarAngle = Math.PI / 2.2; // Don't go below ground
+orbitControls.minDistance = 5;
+orbitControls.maxDistance = 40;
+let manualCamera = false; // True when user drags mouse
+
+// Detect manual camera interaction
+canvas.addEventListener('pointerdown', () => { manualCamera = true; ensureAudio(); });
+
+function resize() {
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Lighting
+const sun = new THREE.DirectionalLight(0xffeedd, 1.8);
+sun.position.set(10, 25, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 60;
+scene.add(sun);
+
+scene.add(new THREE.AmbientLight(0x443344, 0.5));
+scene.add(new THREE.HemisphereLight(0x8888cc, 0x443322, 0.6));
+
+// Sky gradient
+const skyGeo = new THREE.SphereGeometry(80, 16, 12);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {},
+  vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `varying vec3 vPos;
+    void main(){
+      float h = normalize(vPos).y;
+      vec3 top = vec3(0.15, 0.1, 0.35);
+      vec3 mid = vec3(0.6, 0.2, 0.1);
+      vec3 bot = vec3(0.1, 0.05, 0.15);
+      vec3 col = h > 0.0 ? mix(mid, top, h) : mix(mid, bot, -h);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// ===== ARENA =====
+let arenaRadius = ARENA_START_RADIUS;
+let arenaMesh = null; // Will be loaded from GLB
+const ARENA_BASE_SCALE = ARENA_START_RADIUS; // GLB is ~2 units, scale to match radius
+
+// Edge glow ring (kept for visual shrink indicator)
+const edgeRingGeo = new THREE.TorusGeometry(ARENA_START_RADIUS, 0.15, 8, 64);
+const edgeRingMat = new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff2200, emissiveIntensity: 1.5, transparent: true, opacity: 0.8 });
+const edgeRing = new THREE.Mesh(edgeRingGeo, edgeRingMat);
+edgeRing.rotation.x = -Math.PI / 2;
+edgeRing.position.y = 0.05;
+scene.add(edgeRing);
+
+// Water/lava below
+const waterGeo = new THREE.PlaneGeometry(100, 100);
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x1144aa, emissive: 0x0033aa, emissiveIntensity: 0.3, transparent: true, opacity: 0.7 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI / 2;
+water.position.y = -5;
+scene.add(water);
+
+function updateArenaVisuals() {
+  const s = arenaRadius / ARENA_START_RADIUS;
+  // Scale arena GLB model
+  if (arenaMesh) {
+    arenaMesh.scale.setScalar(ARENA_BASE_SCALE * s);
+  }
+  // Edge ring shrinks with arena
+  edgeRing.scale.set(s, s, 1);
+  const intensity = 1.0 + (1 - s) * 3;
+  edgeRingMat.emissiveIntensity = intensity + Math.sin(Date.now() * 0.005 * intensity) * 0.5;
+}
+
+// ===== SOUND SYSTEM =====
+const sumoSounds = createLiveSounds();
+const SFX = sumoSounds.sfx;
+const ensureAudio = () => sumoSounds.unlock();
+
+// ===== ASSET LOADING =====
+const loader = new GLTFLoader();
+const characterTemplates = {};
+const animationClips = {};
+const ualClips = {};
+
+const UAL_BONE_MAP = {
+  'spine_01': 'spine', 'spine_02': 'spine', 'spine_03': 'chest',
+  'Head': 'head', 'neck_01': 'chest',
+  'upperarm_l': 'upperarm.l', 'upperarm_r': 'upperarm.r',
+  'lowerarm_l': 'lowerarm.l', 'lowerarm_r': 'lowerarm.r',
+  'hand_l': 'hand.l', 'hand_r': 'hand.r',
+  'thigh_l': 'upperleg.l', 'thigh_r': 'upperleg.r',
+  'calf_l': 'lowerleg.l', 'calf_r': 'lowerleg.r',
+  'foot_l': 'foot.l', 'foot_r': 'foot.r',
+  'ball_l': 'toes.l', 'ball_r': 'toes.r',
+};
+
+let assetsLoaded = false;
+
+function parseUALClip(clip) {
+  const tracks = [];
+  for (const track of clip.tracks) {
+    const dotIdx = track.name.indexOf('.');
+    const ualBone = track.name.substring(0, dotIdx);
+    const property = track.name.substring(dotIdx + 1);
+    const kaykitBone = UAL_BONE_MAP[ualBone];
+    if (property === 'quaternion') {
+      tracks.push({ ualBone, kaykitBone, interpolant: track.createInterpolant(), type: 'quaternion' });
+    } else if (property === 'position' && ualBone === 'pelvis') {
+      const interp = track.createInterpolant();
+      const rest = interp.evaluate(0);
+      tracks.push({ ualBone, kaykitBone, interpolant: interp, type: 'position', restPos: [rest[0], rest[1], rest[2]] });
+    }
+  }
+  return { name: clip.name, duration: clip.duration, tracks };
+}
+
+async function loadAssets() {
+  const totalAssets = MESHY_CHARACTERS.length + 1; // +1 for arena
+  let loaded = 0;
+  function updateProgress(text) {
+    loaded++;
+    document.getElementById('progressFill').style.width = Math.round((loaded / totalAssets) * 100) + '%';
+    document.getElementById('loadingText').textContent = text;
+  }
+
+  // Load arena GLB
+  try {
+    const arenaGltf = await loader.loadAsync('/sumo-assets/base.glb');
+    arenaMesh = arenaGltf.scene;
+    arenaMesh.scale.setScalar(ARENA_BASE_SCALE);
+    arenaMesh.position.y = 0; // Adjust if needed
+    arenaMesh.traverse(child => {
+      if (child.isMesh) { child.receiveShadow = true; child.castShadow = true; }
+    });
+    scene.add(arenaMesh);
+    updateProgress('Arèn nan chaje');
+    console.log('Arena GLB loaded OK');
+  } catch (e) {
+    console.warn('Arena GLB failed, using fallback cylinder:', e.message);
+    // Fallback: simple cylinder
+    const fallbackGeo = new THREE.CylinderGeometry(ARENA_START_RADIUS, ARENA_START_RADIUS, 0.5, 64);
+    const fallbackMat = new THREE.MeshStandardMaterial({ color: 0xc4956a, roughness: 0.8 });
+    arenaMesh = new THREE.Mesh(fallbackGeo, fallbackMat);
+    arenaMesh.receiveShadow = true;
+    arenaMesh.position.y = -0.25;
+    scene.add(arenaMesh);
+    loaded++;
+  }
+
+  // Pre-load Meshy characters (verify they exist + warm browser cache)
+  for (const mc of MESHY_CHARACTERS) {
+    try {
+      const gltf = await loader.loadAsync(mc.path);
+      meshyTemplates[mc.id] = { path: mc.path, preloaded: true, animMap: mc.animMap, animDurations: mc.animDurations || {} };
+      updateProgress(`${mc.id} chaje (${gltf.animations.length} mouvman)`);
+      console.log(`Meshy ${mc.id} preloaded OK — ${gltf.animations.length} animations`);
+    } catch (e) { console.warn(`Meshy ${mc.id} failed:`, e.message); loaded++; }
+  }
+
+  assetsLoaded = true;
+  console.log(`Sumo ready: ${Object.keys(meshyTemplates).length} Meshy characters`);
+  setTimeout(() => document.getElementById('loadingScreen').classList.add('hidden'), 400);
+}
+
+// ===== ROUND STATE MACHINE =====
+// WAITING → COUNTDOWN → ACTIVE → ENDED → INTERMISSION → WAITING
+let roundState = 'WAITING';
+let roundTimer = 0;
+let roundNumber = 0;
+// shrinkElapsed removed — using roundTimer for linear shrink
+let countdownValue = 0;
+let lastCountdownBeep = 0;
+
+function setRoundState(state) {
+  roundState = state;
+  const info = document.getElementById('roundInfo');
+  const timer = document.getElementById('roundTimer');
+
+  switch (state) {
+    case 'WAITING':
+      info.textContent = 'N AP TANN';
+      timer.textContent = '--';
+      timer.classList.remove('urgent');
+      showBanner('N AP TANN', `Fòk gen ${MIN_PLAYERS_TO_START} jwè...`);
+      arenaRadius = ARENA_START_RADIUS;
+      updateArenaVisuals();
+      break;
+
+    case 'COUNTDOWN':
+      roundNumber++;
+      countdownValue = ROUND_COUNTDOWN;
+      lastCountdownBeep = 0;
+      info.textContent = `MANCH ${roundNumber}`;
+      showBanner(String(ROUND_COUNTDOWN), 'Prepare nou!');
+      // Voice: announce round start
+      const pNames = [];
+      players.forEach(p => pNames.push(p.nickname));
+      queueVoiceEvent('sumo_round_start', {
+        round: roundNumber,
+        playerCount: players.size,
+        players: pNames.slice(0, 8).join(', ')
+      }, 4);
+      // Reset all players for new round
+      players.forEach(p => {
+        p.alive = true;
+        p.roundKills = 0;
+        p.vx = 0; p.vz = 0; p.vy = 0;
+        p.y = 0.25; p.onGround = true;
+        p.pushPower = p.basePushPower;
+        p.speedBoost = 0;
+        p.shieldHits = 0;
+        // Respawn at random position
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.random() * arenaRadius * 0.5;
+        p.x = Math.cos(angle) * dist;
+        p.z = Math.sin(angle) * dist;
+        p.model.position.set(p.x, p.y, p.z);
+        p.model.visible = true;
+        p.animPriority = 0;
+        setPlayerAnim(p, 'idle', 0);
+      });
+      arenaRadius = ARENA_START_RADIUS;
+      updateArenaVisuals();
+      break;
+
+    case 'ACTIVE':
+      info.textContent = `MANCH ${roundNumber}`;
+      activeRoundDuration = configuredRoundDuration;
+      roundTimer = activeRoundDuration;
+      hideBanner();
+      showBanner('ALE!', '');
+      SFX.fight();
+      setTimeout(hideBanner, 1500);
+      // Voice: round start call
+      queueVoiceEvent('sumo_fight', {
+        round: roundNumber,
+        playerCount: countAlivePlayers()
+      }, 5);
+      break;
+
+    // SUDDEN_DEATH removed — arena shrinks continuously during ACTIVE
+
+    case 'ENDED': {
+      roundTimer = 6;
+      const winner = getWinner();
+      if (winner) {
+        winner.wins++;
+        winner.score += 100;
+        showBanner(`${winner.nickname} GENYEN!`, `${winner.wins} viktwa — ${winner.score} pwen antou`);
+        // Teleport winner to arena center for victory dance
+        winner.x = 0; winner.z = 0; winner.y = 0.25;
+        winner.vx = 0; winner.vz = 0; winner.vy = 0;
+        winner.onGround = true;
+        winner.model.position.set(0, 0.25, 0);
+        setPlayerAnim(winner, 'dance', 6);
+        winner.punchTimer = 6; // hold dance for full ENDED duration
+        spawnConfetti(0, 3, 0);
+        shakeCamera(0.5);
+        SFX.win();
+        // Voice: winner announcement
+        queueVoiceEvent('sumo_winner', {
+          winner: winner.nickname,
+          round: roundNumber,
+          kills: winner.roundKills,
+          totalWins: winner.wins
+        }, 5);
+        // All losers play death animation and stay visible (dead on ground)
+        players.forEach(p => {
+          if (p.uniqueId === winner.uniqueId) return;
+          p.alive = false;
+          p.model.visible = true;
+          setPlayerAnim(p, 'death', 6);
+          p.punchTimer = 0; p.hitTimer = 0; // clear any timers
+        });
+      } else {
+        showBanner('EGALITE!', 'Pa gen jwè ki rete nan arèn nan...');
+        queueVoiceEvent('sumo_draw', { round: roundNumber }, 4);
+        players.forEach(p => {
+          p.alive = false;
+          p.model.visible = true;
+          setPlayerAnim(p, 'death', 6);
+          p.punchTimer = 0; p.hitTimer = 0;
+        });
+      }
+      break;
+    }
+
+    case 'INTERMISSION':
+      roundTimer = INTERMISSION_TIME;
+      info.textContent = 'PWOCHEN MANCH';
+      hideBanner();
+      break;
+  }
+}
+
+function updateRoundState(dt) {
+  switch (roundState) {
+    case 'WAITING': {
+      const alive = countAlivePlayers();
+      document.getElementById('roundTimer').textContent = `${alive}/${MIN_PLAYERS_TO_START}`;
+      if (alive >= MIN_PLAYERS_TO_START) {
+        setRoundState('COUNTDOWN');
+      }
+      break;
+    }
+
+    case 'COUNTDOWN':
+      countdownValue -= dt;
+      if (countdownValue <= 0) {
+        setRoundState('ACTIVE');
+      } else {
+        const v = Math.ceil(countdownValue);
+        document.getElementById('roundTimer').textContent = v;
+        showBanner(String(v), v === 1 ? 'ALE!' : 'Prepare nou!');
+        if (v !== lastCountdownBeep) {
+          lastCountdownBeep = v;
+          SFX.countdown();
+        }
+      }
+      break;
+
+    case 'ACTIVE': {
+      // Smooth linear shrink tied to countdown timer
+      roundTimer -= dt;
+      const timeLeft = Math.max(0, roundTimer);
+      const shrinkProgress = 1 - (timeLeft / activeRoundDuration); // 0 at start, 1 at end
+      arenaRadius = ARENA_START_RADIUS - (ARENA_START_RADIUS - ARENA_END_RADIUS) * shrinkProgress;
+      updateArenaVisuals();
+
+      // Countdown timer display
+      const display = Math.ceil(timeLeft);
+      const timerEl = document.getElementById('roundTimer');
+      timerEl.textContent = display;
+      timerEl.classList.toggle('urgent', display <= 15);
+      // Shrink warning beep at key moments
+      if (display === 60 || display === 30 || display === 15 || display === 10 || display <= 5) {
+        if (!window._lastShrinkBeep || window._lastShrinkBeep !== display) {
+          window._lastShrinkBeep = display;
+          SFX.shrinkWarning();
+          // Voice: shrink warning at 30s and 15s
+          if (display === 30 || display === 15) {
+            queueVoiceEvent('sumo_shrink_warning', { timeLeft: display, alive: countAlivePlayers() }, 2);
+          }
+        }
+      }
+
+      // Check win condition
+      const alive = countAlivePlayers();
+      document.getElementById('aliveCount').textContent = alive;
+      if (alive === 0 || (alive === 1 && players.size > 1)) {
+        // Solo rounds keep running; a multiplayer round ends at its last survivor.
+        setRoundState('ENDED');
+      } else if (timeLeft <= 0) {
+        // Timer ran out with multiple alive — pick winner by kills/score
+        setRoundState('ENDED');
+      }
+      break;
+    }
+
+    case 'ENDED':
+      roundTimer -= dt;
+      if (roundTimer <= 0) setRoundState('INTERMISSION');
+      break;
+
+    case 'INTERMISSION':
+      roundTimer -= dt;
+      document.getElementById('roundTimer').textContent = Math.ceil(Math.max(0, roundTimer));
+      if (roundTimer <= 0) {
+        if (countAlivePlayers() >= MIN_PLAYERS_TO_START || players.size >= MIN_PLAYERS_TO_START) {
+          setRoundState('COUNTDOWN');
+        } else {
+          setRoundState('WAITING');
+        }
+      }
+      break;
+  }
+}
+
+function countAlivePlayers() {
+  let count = 0;
+  players.forEach(p => { if (p.alive) count++; });
+  return count;
+}
+
+function getWinner() {
+  // First: find alive players
+  const aliveList = [];
+  players.forEach(p => { if (p.alive) aliveList.push(p); });
+
+  // If exactly 1 alive — they win
+  if (aliveList.length === 1) return aliveList[0];
+
+  // If multiple alive (sudden death ended with radius 0.5) — pick by kills then score
+  if (aliveList.length > 1) {
+    aliveList.sort((a, b) => b.roundKills - a.roundKills || b.score - a.score);
+    return aliveList[0];
+  }
+
+  // If nobody alive (all fell off simultaneously) — pick by kills then score from all
+  const allPlayers = Array.from(players.values());
+  if (allPlayers.length === 0) return null;
+  allPlayers.sort((a, b) => b.roundKills - a.roundKills || b.score - a.score);
+  return allPlayers[0];
+}
+
+// ===== BANNER =====
+function showBanner(title, sub) {
+  const el = document.getElementById('roundBanner');
+  document.getElementById('bannerTitle').textContent = title;
+  document.getElementById('bannerSub').textContent = sub;
+  el.classList.add('show');
+}
+function hideBanner() {
+  document.getElementById('roundBanner').classList.remove('show');
+}
+
+// ===== PLAYER MANAGEMENT =====
+const players = new Map();
+let sumoScoreStorage = null;
+try { sumoScoreStorage = window.sessionStorage; } catch {}
+const sumoScores = new SumoScorebook({
+  room: new URLSearchParams(window.location.search).get('room') || '__default__',
+  storage: sumoScoreStorage,
+});
+
+function hashCode(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return Math.abs(hash);
+}
+
+// Track pending async loads to prevent duplicates
+const pendingPlayers = new Set();
+
+async function createPlayer(viewer) {
+  if (players.has(viewer.uniqueId)) {
+    const existing = players.get(viewer.uniqueId);
+    existing.lastActive = Date.now();
+    return existing;
+  }
+  if (pendingPlayers.has(viewer.uniqueId)) return null;
+
+  if (players.size >= MAX_PLAYERS) {
+    let worst = null;
+    players.forEach(p => {
+      if (!worst || (!p.alive && worst.alive) || (p.alive === worst.alive && p.score < worst.score)) {
+        worst = p;
+      }
+    });
+    if (worst) removePlayer(worst.uniqueId);
+  }
+
+  const hash = hashCode(viewer.uniqueId);
+  const color = CHAR_COLORS[hash % CHAR_COLORS.length];
+  const meshyIds = Object.keys(meshyTemplates);
+
+  let model, mixer = null;
+  const animations = {};
+  let boneMap = {};
+  let hipsBone = null;
+  let _hipsRestPos = { x: 0, y: 0.85, z: 0 };
+  let isMannequin = false;
+  let isMeshy = false;
+
+  // Character selection: forced by "join [char]" or random hash
+  const forceChar = viewer._forceChar;
+  const meshyId = forceChar && meshyTemplates[forceChar] ? forceChar
+    : meshyIds.length > 0 ? meshyIds[hash % meshyIds.length] : null;
+
+  if (meshyId && meshyTemplates[meshyId]) {
+    // Load fresh GLB per player — browser caches the file, each gets own skeleton + bindings
+    pendingPlayers.add(viewer.uniqueId);
+    try {
+      const gltf = await loader.loadAsync(meshyTemplates[meshyId].path);
+      model = gltf.scene;
+      model.scale.setScalar(CHAR_SCALE);
+      isMeshy = true;
+
+      model.traverse(child => {
+        if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
+        if (child.isBone) {
+          boneMap[child.name] = child;
+          if (child.name === 'Hips') hipsBone = child;
+        }
+      });
+      if (hipsBone) _hipsRestPos = { x: hipsBone.position.x, y: hipsBone.position.y, z: hipsBone.position.z };
+
+      // Mixer on the fresh scene — animations bind directly to their own bones
+      mixer = new THREE.AnimationMixer(model);
+      // Per-character animation mapping (from config)
+      const nameMap = meshyTemplates[meshyId].animMap || {};
+      for (const clip of gltf.animations) {
+        const key = nameMap[clip.name];
+        if (!key) continue;
+        const action = mixer.clipAction(clip);
+        const looping = ['idle', 'run', 'walk', 'dance', 'block'].includes(key);
+        action.setLoop(looping ? THREE.LoopRepeat : THREE.LoopOnce);
+        if (!looping) action.clampWhenFinished = true;
+        action.stop();
+        animations[key] = action;
+      }
+
+      // One-shot finished → return to idle (respects priority system)
+      const _uid = viewer.uniqueId;
+      mixer.addEventListener('finished', () => {
+        const p = players.get(_uid);
+        if (!p || !p.alive) return; // Stay dead — don't reset to idle
+        // Respect priority — don't cut high-priority animations (gifts, etc.)
+        if (p.animPriority >= 2 && (p.punchTimer > 0 || p.hitTimer > 0)) return;
+        setPlayerAnim(p, 'idle', 0);
+      });
+
+      console.log(`Player ${viewer.uniqueId}: ${meshyId}, anims=[${Object.keys(animations)}]`);
+    } catch (e) {
+      console.warn('Meshy load fail:', e.message);
+      pendingPlayers.delete(viewer.uniqueId);
+      return null;
+    }
+    pendingPlayers.delete(viewer.uniqueId);
+  } else {
+    // Fallback box character
+    model = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.6, 4, 8), new THREE.MeshStandardMaterial({ color }));
+    body.position.y = 0.7; body.castShadow = true; model.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshStandardMaterial({ color }));
+    head.position.y = 1.3; head.castShadow = true; model.add(head);
+  }
+
+  // Name label
+  const nc = document.createElement('canvas');
+  nc.width = 512; nc.height = 128;
+  const ctx = nc.getContext('2d');
+  const displayName = (viewer.nickname || viewer.uniqueId).slice(0, 14);
+  ctx.font = 'bold 42px Segoe UI, sans-serif';
+  const textW = Math.min(ctx.measureText(displayName).width + 40, 500);
+  const pillX = (512 - textW) / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.roundRect(pillX, 20, textW, 80, 40);
+  ctx.fill();
+  ctx.strokeStyle = '#' + color.toString(16).padStart(6, '0');
+  ctx.lineWidth = 3;
+  ctx.roundRect(pillX, 20, textW, 80, 40);
+  ctx.stroke();
+  ctx.font = 'bold 42px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(displayName, 256, 72);
+  const nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(nc), transparent: true, depthTest: false
+  }));
+  nameSprite.scale.set(2.2, 0.55, 1);
+  nameSprite.position.y = 2.3;
+  nameSprite.renderOrder = 999;
+  model.add(nameSprite);
+
+  // Chat bubble sprite (reused for each message)
+  const chatCanvas = document.createElement('canvas');
+  chatCanvas.width = 512; chatCanvas.height = 128;
+  const chatSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(chatCanvas), transparent: true, depthTest: false
+  }));
+  chatSprite.scale.set(3.0, 0.75, 1);
+  chatSprite.position.y = 3.0;
+  chatSprite.renderOrder = 1000;
+  chatSprite.visible = false;
+  model.add(chatSprite);
+
+  // Aim arrow indicator
+  const arrowGeo = new THREE.ConeGeometry(0.12, 0.4, 4);
+  arrowGeo.rotateX(Math.PI / 2);
+  const arrowMat = new THREE.MeshStandardMaterial({ color: 0xff8800, emissive: 0xff4400, emissiveIntensity: 1 });
+  const aimArrow = new THREE.Mesh(arrowGeo, arrowMat);
+  aimArrow.position.set(0, 1.8, 0.6);
+  model.add(aimArrow);
+
+  // Spawn position
+  const angle = Math.random() * Math.PI * 2;
+  const dist = Math.random() * arenaRadius * 0.5;
+  const x = Math.cos(angle) * dist;
+  const z = Math.sin(angle) * dist;
+
+  model.position.set(x, 0.25, z);
+  scene.add(model);
+
+  const previousScore = sumoScores.get(viewer.uniqueId);
+  const player = {
+    uniqueId: viewer.uniqueId,
+    nickname: viewer.nickname || viewer.uniqueId,
+    model, mixer, animations, boneMap, hipsBone, isMannequin, isMeshy,
+    _meshyId: meshyId, _hipsRestPos, aimArrow, nameSprite, chatSprite, chatCanvas,
+    // Physics
+    x, z, y: 0.25, vx: 0, vz: 0, vy: 0, onGround: true,
+    // Combat
+    aimAngle: Math.random() * Math.PI * 2,
+    pushPower: 1.0, basePushPower: 1.0, speedBoost: 0,
+    kills: previousScore.kills, roundKills: 0, wins: previousScore.wins, alive: true, animPriority: 0,
+    shieldHits: 0, lastPushedBy: null,
+    // Animation
+    ualPlayback: null, currentAnim: 'idle',
+    punchTimer: 0, hitTimer: 0,
+    animDurations: (meshyId && meshyTemplates[meshyId]) ? meshyTemplates[meshyId].animDurations : {},
+    // Meta
+    color, score: previousScore.score, lastActive: Date.now(),
+    autoPunchTimer: Math.random() * AUTO_PUNCH_INTERVAL, // stagger so they don't all punch at once
+  };
+
+  // Start idle (fallback to first available anim)
+  setPlayerAnim(player, 'idle', 0);
+
+  players.set(viewer.uniqueId, player);
+  updatePlayerCount();
+  addNotification(`<strong>${player.nickname}</strong> antre nan arèn nan!`);
+  setupFocusButtons(); // Refresh focus panel
+  return player;
+}
+
+function removePlayer(uniqueId) {
+  const p = players.get(uniqueId);
+  if (!p) return;
+  sumoScores.remember(p);
+  scene.remove(p.model);
+  players.delete(uniqueId);
+  updatePlayerCount();
+}
+
+function updatePlayerCount() {
+  document.getElementById('playerCount').textContent = players.size;
+  document.getElementById('aliveCount').textContent = countAlivePlayers();
+}
+
+// ===== ANIMATION =====
+// Priority levels: 0=idle/walk/run, 1=punch/hit, 2=small gift, 3=medium gift, 4=big gift, 5=VIP gift, 6=death/win
+// Per-character animation duration lookup (fallback to sensible defaults)
+const DEFAULT_DURATIONS = {
+  punch: 2.5, hit: 3.0, death: 3.0, dance: 5.0, slam: 2.5,
+  dodge: 2.0, block: 3.0, spin: 3.0, tantrum: 3.5, kick: 3.0, groundslam: 3.0
+};
+function getAnimDuration(player, animName, cap) {
+  const d = (player.animDurations && player.animDurations[animName]) || DEFAULT_DURATIONS[animName] || 3.0;
+  return cap ? Math.min(d, cap) : d;
+}
+
+function setPlayerAnim(player, animName, priority = 0) {
+  // Block if current animation has higher priority and timer hasn't expired
+  if (priority < player.animPriority && (player.punchTimer > 0 || player.hitTimer > 0)) {
+    if (priority >= 2) console.log(`[ANIM BLOCKED] ${animName}(p${priority}) blocked by ${player.currentAnim}(p${player.animPriority}) timers: punch=${player.punchTimer.toFixed(1)} hit=${player.hitTimer.toFixed(1)}`);
+    return;
+  }
+  player.animPriority = priority;
+  player.currentAnim = animName;
+
+  if (player.isMeshy) {
+    const meshyName = animName === 'jab' ? 'punch' : animName;
+    player.ualPlayback = null;
+    if (player.mixer) {
+      const target = player.animations[meshyName]
+        || player.animations.idle
+        || Object.values(player.animations)[0];
+      if (target) {
+        player.mixer.stopAllAction();
+        target.reset();
+        target.enabled = true;
+        target.setEffectiveTimeScale(1);
+        target.setEffectiveWeight(1);
+        // Death/hit animations: play once and hold final pose
+        const oneShot = (meshyName === 'death' || meshyName === 'hit' || meshyName === 'slam'
+          || meshyName === 'groundslam' || meshyName === 'dodge' || meshyName === 'spin'
+          || meshyName === 'tantrum' || meshyName === 'kick' || meshyName === 'punch');
+        if (oneShot) {
+          target.setLoop(THREE.LoopOnce);
+          target.clampWhenFinished = true;
+        } else {
+          target.setLoop(THREE.LoopRepeat);
+          target.clampWhenFinished = false;
+        }
+        target.play();
+      } else {
+        console.warn(`Meshy anim not found: ${meshyName}, available:`, Object.keys(player.animations));
+      }
+    }
+    return;
+  }
+
+  // KayKit/Mannequin: Try UAL clip first
+  const ualMap = {
+    'idle': 'UAL_Idle_Loop',
+    'run': 'UAL_Running_A',
+    'walk': 'UAL_Walking_A',
+    'punch': 'UAL_Punch_Cross',
+    'jab': 'UAL_Punch_Jab',
+    'hit': 'UAL_Hit_Chest',
+    'dance': 'UAL_Dance_Loop',
+    'death': 'UAL_Death01',
+  };
+  const ualKey = ualMap[animName];
+  if (ualKey && ualClips[ualKey]) {
+    player.ualPlayback = { clip: ualClips[ualKey], time: 0, loop: ['idle', 'run', 'walk', 'dance'].includes(animName) };
+  } else {
+    player.ualPlayback = null;
+    // Fallback to KayKit mixer
+    if (player.mixer) {
+      player.mixer.stopAllAction();
+      if (player.animations[animName]) {
+        player.animations[animName].reset().play();
+      } else if (player.animations.idle) {
+        player.animations.idle.reset().play();
+      }
+    }
+  }
+}
+
+const _tempQ = new THREE.Quaternion();
+
+function applyUALFrame(player, time) {
+  if (!player.ualPlayback) return;
+  for (const t of player.ualPlayback.clip.tracks) {
+    const boneName = player.isMannequin ? t.ualBone : t.kaykitBone;
+    if (!boneName) continue;
+    const bone = player.boneMap[boneName];
+    if (!bone) continue;
+    const result = t.interpolant.evaluate(time);
+    if (t.type === 'quaternion') {
+      bone.quaternion.set(result[0], result[1], result[2], result[3]);
+    } else if (t.type === 'position') {
+      if (player.isMannequin) {
+        bone.position.set(result[0], result[1], result[2]);
+      }
+    }
+  }
+}
+
+function updateAnimations(dt) {
+  players.forEach(p => {
+    if (p.mixer) p.mixer.update(dt);
+
+    if (p.isMeshy) {
+      // Meshy: mixer handles everything natively
+      // Just handle one-shot → idle transition via finished event
+      // (punch/hit timer below handles return to idle)
+    } else if (p.ualPlayback) {
+      // KayKit/Mannequin: manual UAL bone playback
+      p.ualPlayback.time += dt;
+      if (p.ualPlayback.loop) {
+        p.ualPlayback.time %= p.ualPlayback.clip.duration;
+      } else if (p.ualPlayback.time >= p.ualPlayback.clip.duration) {
+        if (p.currentAnim === 'death') return; // stay dead
+        setPlayerAnim(p, p.alive ? 'idle' : 'death', 0);
+        return;
+      }
+      applyUALFrame(p, p.ualPlayback.time);
+    }
+
+    // Punch/hit cooldown animations — reset priority when expired
+    if (p.punchTimer > 0) {
+      p.punchTimer -= dt;
+      if (p.punchTimer <= 0 && p.alive) { p.animPriority = 0; setPlayerAnim(p, 'idle', 0); }
+    }
+    if (p.hitTimer > 0) {
+      p.hitTimer -= dt;
+      if (p.hitTimer <= 0 && p.alive) { p.animPriority = 0; setPlayerAnim(p, 'idle', 0); }
+    }
+  });
+}
+
+// ===== PHYSICS =====
+const WALK_SPEED = 1.8;       // Auto-walk speed toward opponents
+const ENGAGE_DIST = 1.8;      // Distance to stop and face opponent
+const PUNCH_RANGE = 2.2;      // Max range for like-to-punch
+const DODGE_FORCE = 4.0;      // Dodge sidestep force
+const AUTO_PUNCH_INTERVAL = 1.8; // seconds between auto punches
+const AUTO_PUNCH_FORCE = 0.4;    // auto punch = 40% of manual punch
+
+function findNearestAlive(player) {
+  let nearest = null, minDist = Infinity;
+  players.forEach(other => {
+    if (other.uniqueId === player.uniqueId || !other.alive) return;
+    const dx = other.x - player.x, dz = other.z - player.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist < minDist) { minDist = dist; nearest = other; }
+  });
+  return { target: nearest, dist: minDist };
+}
+
+function updatePhysics(dt) {
+  if (roundState !== 'ACTIVE' && roundState !== 'COUNTDOWN') return;
+
+  players.forEach(p => {
+    // Dead players still need gravity to fall visually
+    if (!p.alive) {
+      if (!p.onGround) {
+        p.vy -= GRAVITY * dt;
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.98; p.vz *= 0.98; // slight air drag
+        if (p.model) p.model.position.set(p.x, p.y, p.z);
+      }
+      return;
+    }
+
+    // Friction
+    p.vx *= FRICTION;
+    p.vz *= FRICTION;
+
+    // Speed boost countdown
+    if (p.speedBoost > 0) p.speedBoost -= dt;
+
+    // ===== AUTO-WALK AI WITH SURVIVAL INSTINCT =====
+    if (roundState === 'ACTIVE' && p.onGround && p.punchTimer <= 0 && p.hitTimer <= 0) {
+      const distFromCenter = Math.sqrt(p.x * p.x + p.z * p.z);
+      const edgeRatio = distFromCenter / Math.max(arenaRadius, 1); // 0=center, 1=edge
+
+      // Survival instinct: pull toward center when near the edge
+      // Kicks in strongly past 70% of arena radius
+      const survivalUrgency = Math.max(0, (edgeRatio - 0.5) / 0.5); // 0 at 50%, 1 at 100%
+      const survivalForce = survivalUrgency * survivalUrgency * 3.0; // quadratic ramp
+
+      // Direction toward center
+      let moveX = 0, moveZ = 0;
+      if (distFromCenter > 0.5 && survivalForce > 0.1) {
+        moveX += (-p.x / distFromCenter) * survivalForce;
+        moveZ += (-p.z / distFromCenter) * survivalForce;
+      }
+
+      // Chase opponent: strongest when safely inside, weakens near edge
+      const { target, dist } = findNearestAlive(p);
+      if (target && dist > ENGAGE_DIST) {
+        const dx = target.x - p.x, dz = target.z - p.z;
+        const chaseFactor = Math.max(0.1, 1.0 - survivalUrgency * 0.8); // weaken chase near edge
+        moveX += (dx / dist) * chaseFactor;
+        moveZ += (dz / dist) * chaseFactor;
+      }
+
+      // Aim toward movement direction (or toward opponent if close)
+      if (target) {
+        const dx = target.x - p.x, dz = target.z - p.z;
+        p.aimAngle = Math.atan2(dx, dz);
+      }
+
+      // Apply movement
+      const moveMag = Math.sqrt(moveX * moveX + moveZ * moveZ);
+      if (moveMag > 0.01) {
+        const speed = WALK_SPEED * (p.speedBoost > 0 ? 1.5 : 1);
+        p.vx += (moveX / moveMag) * speed * dt * 3;
+        p.vz += (moveZ / moveMag) * speed * dt * 3;
+        // Cap walk speed
+        const curSpeed = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
+        if (curSpeed > speed) {
+          p.vx = (p.vx / curSpeed) * speed;
+          p.vz = (p.vz / curSpeed) * speed;
+        }
+      }
+    }
+
+    // ===== AUTO-PUNCH =====
+    if (roundState === 'ACTIVE' && p.onGround && p.punchTimer <= 0 && p.hitTimer <= 0) {
+      p.autoPunchTimer -= dt;
+      if (p.autoPunchTimer <= 0) {
+        p.autoPunchTimer = AUTO_PUNCH_INTERVAL + Math.random() * 0.5; // slight randomness
+        const { target, dist } = findNearestAlive(p);
+        if (target && dist < PUNCH_RANGE) {
+          const dx = target.x - p.x, dz = target.z - p.z;
+          const nx = dx / dist, nz = dz / dist;
+          const force = BASE_PUSH * p.pushPower * AUTO_PUNCH_FORCE;
+          target.vx += nx * force;
+          target.vz += nz * force;
+          target.lastPushedBy = p.uniqueId;
+          p.aimAngle = Math.atan2(dx, dz);
+          // Light hit — no stagger bounce, just push
+          setPlayerAnim(p, 'punch', 1);
+          p.punchTimer = getAnimDuration(p, 'punch');
+          SFX.punch();
+        }
+      }
+    }
+
+    // Gravity
+    if (!p.onGround) {
+      p.vy -= GRAVITY * dt;
+    }
+
+    // Apply velocity
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+    p.y += p.vy * dt;
+
+    // Ground check — on arena surface (y=0.25)
+    const distFromCenter = Math.sqrt(p.x * p.x + p.z * p.z);
+    // Use full arena radius during non-ACTIVE states
+    const effectiveRadius = roundState === 'ACTIVE' ? arenaRadius : ARENA_START_RADIUS;
+
+    if (distFromCenter <= effectiveRadius + 0.3) {
+      // On arena (with tiny grace buffer at edge)
+      if (p.y <= 0.25) { p.y = 0.25; p.vy = 0; p.onGround = true; }
+      // Nudge inward if in grace buffer
+      if (distFromCenter > effectiveRadius && distFromCenter > 0.1) {
+        const nx = -p.x / distFromCenter;
+        const nz = -p.z / distFromCenter;
+        p.vx += nx * 4.0 * dt;
+        p.vz += nz * 4.0 * dt;
+      }
+    } else {
+      // Past arena edge — fall into the abyss!
+      p.onGround = false;
+      if (p.vy >= 0) p.vy = -3.0; // strong downward kick
+    }
+
+    // Elimination check (works in all states)
+    if (p.y < -3 && roundState === 'ACTIVE') {
+      eliminatePlayer(p);
+    }
+
+    // Update model position
+    p.model.position.set(p.x, p.y, p.z);
+
+    // Face aim direction (toward nearest opponent)
+    p.model.rotation.y = p.aimAngle;
+
+    // Update aim arrow
+    if (p.aimArrow) {
+      p.aimArrow.position.set(
+        Math.sin(p.aimAngle) * 0.6,
+        1.8,
+        Math.cos(p.aimAngle) * 0.6
+      );
+    }
+
+    // Determine walk/run/idle anim based on velocity
+    if (p.alive && p.punchTimer <= 0 && p.hitTimer <= 0) {
+      const speed = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
+      if (speed > 1.5 && p.currentAnim !== 'run') setPlayerAnim(p, 'run', 0);
+      else if (speed > 0.3 && speed <= 1.5 && p.currentAnim !== 'walk') setPlayerAnim(p, 'walk', 0);
+      else if (speed <= 0.3 && p.currentAnim !== 'idle' && p.currentAnim !== 'dance') setPlayerAnim(p, 'idle', 0);
+    }
+  });
+
+  // Player-player collisions
+  if (roundState === 'ACTIVE') {
+    const arr = Array.from(players.values()).filter(p => p.alive);
+    for (let i = 0; i < arr.length; i++) {
+      for (let j = i + 1; j < arr.length; j++) {
+        const a = arr[i], b = arr[j];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist < 1.2 && dist > 0.01) {
+          const nx = dx / dist, nz = dz / dist;
+          const overlap = (1.2 - dist) * 0.5;
+          // Push apart
+          a.x -= nx * overlap; a.z -= nz * overlap;
+          b.x += nx * overlap; b.z += nz * overlap;
+          // Momentum transfer
+          const aSpeed = Math.sqrt(a.vx * a.vx + a.vz * a.vz);
+          const bSpeed = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
+          if (aSpeed > bSpeed + 0.5) {
+            // A is pushing B
+            const force = (aSpeed - bSpeed) * 0.5 * a.pushPower;
+            b.vx += nx * force; b.vz += nz * force;
+            b.lastPushedBy = a.uniqueId;
+            if (b.shieldHits > 0) { b.shieldHits--; b.vx *= 0.3; b.vz *= 0.3; }
+          } else if (bSpeed > aSpeed + 0.5) {
+            const force = (bSpeed - aSpeed) * 0.5 * b.pushPower;
+            a.vx -= nx * force; a.vz -= nz * force;
+            a.lastPushedBy = b.uniqueId;
+            if (a.shieldHits > 0) { a.shieldHits--; a.vx *= 0.3; a.vz *= 0.3; }
+          }
+        }
+      }
+    }
+  }
+}
+
+function eliminatePlayer(player) {
+  if (!player.alive) return;
+  player.alive = false;
+  player.onGround = false; // Let gravity pull them down
+  if (player.vy >= 0) player.vy = -2.0; // Ensure falling
+
+  // Play death animation (keep model visible during it) — highest priority
+  setPlayerAnim(player, 'death', 6);
+  player.punchTimer = 0;
+  player.hitTimer = 0;
+
+  // Credit kill
+  if (player.lastPushedBy) {
+    const killer = players.get(player.lastPushedBy);
+    if (killer && killer.alive) {
+      killer.kills++;
+      killer.roundKills++;
+      killer.score += 25;
+      addNotification(`<strong>${killer.nickname}</strong> pouse <strong>${player.nickname}</strong> deyò!`, 'out');
+    } else {
+      addNotification(`<strong>${player.nickname}</strong> glise tonbe!`, 'out');
+    }
+  } else {
+    addNotification(`<strong>${player.nickname}</strong> glise tonbe!`, 'out');
+  }
+
+  // Splash particles + sound
+  SFX.eliminate();
+  spawnSplash(player.x, -2, player.z, player.color);
+  updatePlayerCount();
+
+  // Voice: elimination commentary
+  const killerName = player.lastPushedBy ? players.get(player.lastPushedBy)?.nickname : null;
+  queueVoiceEvent('sumo_elimination', {
+    victim: player.nickname,
+    killer: killerName || null,
+    remaining: countAlivePlayers()
+  }, 3);
+
+  // Hide model after death animation plays (2 seconds)
+  setTimeout(() => {
+    if (player.model) player.model.visible = false;
+  }, 2000);
+
+  // Check if round should end
+  if (roundState === 'ACTIVE' && countAlivePlayers() <= 1) {
+    setRoundState('ENDED');
+  }
+}
+
+// ===== TIKTOK EVENT HANDLERS =====
+async function handleLike(data) {
+  const count = Math.min(data.likeCount || 1, 3);
+  let p = players.get(data.uniqueId);
+  if (!p) {
+    // Auto-join on first like
+    p = await createPlayer(data);
+    if (!p) return;
+    SFX.join();
+  }
+  if (!p.alive || roundState !== 'ACTIVE') return;
+
+  p.lastActive = Date.now();
+  p.score += count;
+
+  // Find nearest opponent and PUNCH them
+  const { target, dist } = findNearestAlive(p);
+  if (target && dist < PUNCH_RANGE) {
+    // In range — punch the opponent!
+    const dx = target.x - p.x, dz = target.z - p.z;
+    const nx = dx / dist, nz = dz / dist;
+    const force = BASE_PUSH * p.pushPower * (p.speedBoost > 0 ? 1.5 : 1) * count;
+
+    // Knockback on target
+    target.vx += nx * force;
+    target.vz += nz * force;
+    target.lastPushedBy = p.uniqueId;
+
+    // Hit animation on target + small stagger bounce
+    if (target.hitTimer <= 0) {
+      setPlayerAnim(target, 'hit', 1);
+      target.hitTimer = getAnimDuration(target, 'hit');
+      SFX.hit();
+      // Stagger bounce — makes hit visually clear
+      target.vy = 1.5;
+      target.onGround = false;
+    }
+    if (target.shieldHits > 0) { target.shieldHits--; target.vx *= 0.3; target.vz *= 0.3; }
+
+    // Face the opponent
+    p.aimAngle = Math.atan2(dx, dz);
+
+    spawnPushParticles(target.x, 1, target.z);
+    SFX.punch();
+    addNotification(`<strong>${p.nickname}</strong> frape <strong>${target.nickname}</strong>!`);
+  } else {
+    // No one in range — lunge forward
+    const force = BASE_PUSH * 0.5 * count;
+    p.vx += Math.sin(p.aimAngle) * force;
+    p.vz += Math.cos(p.aimAngle) * force;
+    spawnPushParticles(p.x + Math.sin(p.aimAngle) * 0.8, 1, p.z + Math.cos(p.aimAngle) * 0.8);
+  }
+
+  // Punch animation on attacker
+  if (p.punchTimer <= 0) {
+    setPlayerAnim(p, 'punch', 1);
+    p.punchTimer = getAnimDuration(p, 'punch');
+  }
+}
+
+async function handleChat(data) {
+  const msg = (data.comment || '').toLowerCase().trim();
+
+  // Auto-join on any chat, or pick character with "join djt/neo/vp"
+  let p = players.get(data.uniqueId);
+  if (!p) {
+    // Check if user requested a specific character via "join [char]"
+    const joinMatch = msg.match(/^(join|masuk|nak main|antre|rantre|jwe)\s*(.*)$/);
+    if (joinMatch) {
+      const charRequest = joinMatch[2].trim().toUpperCase();
+      if (charRequest && meshyTemplates[charRequest]) {
+        data._forceChar = charRequest;
+      }
+    }
+    p = await createPlayer(data);
+    if (p) {
+      const charLabel = p._meshyId ? ` kòm ${p._meshyId}` : '';
+      SFX.join();
+      addNotification(`<strong>${p.nickname}</strong> antre${charLabel}! 🎮`, 'power');
+      queueVoiceEvent('sumo_join', { nickname: p.nickname, character: p._meshyId || null }, 1);
+    }
+    if (!p) return;
+  }
+
+  p.lastActive = Date.now();
+  p.score += 1;
+
+  // Show chat bubble above character
+  showChatBubble(p, data.comment || '');
+
+  if (!p.alive || roundState !== 'ACTIVE') return;
+
+  // DODGE — sidestep perpendicular to aim direction
+  let dodgeAngle;
+  if (msg.includes('left') || msg.includes('kiri') || msg.includes('gòch') || msg.includes('goch')) {
+    dodgeAngle = p.aimAngle - Math.PI / 2; // dodge left
+  } else if (msg.includes('right') || msg.includes('kanan') || msg.includes('dwat')) {
+    dodgeAngle = p.aimAngle + Math.PI / 2; // dodge right
+  } else if (msg.includes('back') || msg.includes('belakang') || msg.includes('lari') || msg.includes('dèyè') || msg.includes('deye') || msg.includes('kouri')) {
+    dodgeAngle = p.aimAngle + Math.PI; // dodge backward (retreat)
+  } else {
+    // Random sidestep left or right
+    dodgeAngle = p.aimAngle + (Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2);
+  }
+
+  p.vx += Math.sin(dodgeAngle) * DODGE_FORCE;
+  p.vz += Math.cos(dodgeAngle) * DODGE_FORCE;
+
+  // Dodge animation (priority 1 — can be overridden by gifts)
+  if (p.punchTimer <= 0 && p.hitTimer <= 0) {
+    setPlayerAnim(p, 'dodge', 1);
+    p.punchTimer = getAnimDuration(p, 'dodge');
+  }
+  SFX.dodge();
+  addNotification(`<strong>${p.nickname}</strong> eskive!`);
+}
+
+async function handleGift(data) {
+  let p = players.get(data.uniqueId);
+  if (!p) {
+    // Auto-join on gift
+    p = await createPlayer(data);
+    if (!p) return;
+    SFX.join();
+  }
+  p.lastActive = Date.now();
+
+  const diamonds = data.diamondCount || 1;
+
+  if (diamonds >= 500) {
+    // VIP: METEOR SPIN — 360 spin + nuke ALL other players!
+    p.score += 200;
+    players.forEach(other => {
+      if (other.uniqueId === p.uniqueId || !other.alive) return;
+      const dx = other.x - p.x, dz = other.z - p.z;
+      const dist = Math.sqrt(dx * dx + dz * dz) || 1;
+      const force = 14;
+      other.vx += (dx / dist) * force;
+      other.vz += (dz / dist) * force;
+      other.vy = 8;
+      other.onGround = false;
+      other.lastPushedBy = p.uniqueId;
+      setPlayerAnim(other, 'death', 5);
+      other.hitTimer = getAnimDuration(other, 'death', 4.0); other.punchTimer = 0;
+      spawnExplosion(other.x, 1, other.z);
+    });
+    SFX.giftVIP();
+    addNotification(`<strong>${p.nickname}</strong> sèvi ak TOUPI METEYÒ — tout moun vole!`, 'gift');
+    queueVoiceEvent('sumo_gift_power', { nickname: p.nickname, powerName: 'TOUPI METEYÒ', diamonds, effect: 'Tout jwè nan arèn nan vole anlè!' }, 4);
+    // Spin animation on gifter + bright purple aura
+    if (p.alive) { setPlayerAnim(p, 'spin', 5); p.punchTimer = getAnimDuration(p, 'spin'); }
+    highlightGifter(p, 0xff00ff, 4.0);
+    showPowerFlash();
+    showGiftBanner(p.nickname, 'TOUPI METEYÒ VIP', '#ff00ff', diamonds);
+    shakeCamera(1.5);
+
+  } else if (diamonds >= 100) {
+    // BIG: SHOCKWAVE SLAM — jump + slam, AoE knockback everyone
+    p.score += 50;
+    players.forEach(other => {
+      if (other.uniqueId === p.uniqueId || !other.alive) return;
+      const dx = other.x - p.x, dz = other.z - p.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist < 8 && dist > 0.1) {
+        const force = 8 * (1 - dist / 8);
+        other.vx += (dx / dist) * force;
+        other.vz += (dz / dist) * force;
+        other.vy = 5;
+        other.onGround = false;
+        other.lastPushedBy = p.uniqueId;
+        if (dist < 3) {
+          setPlayerAnim(other, 'death', 4); other.hitTimer = getAnimDuration(other, 'death', 4.0);
+        } else {
+          setPlayerAnim(other, 'hit', 4); other.hitTimer = getAnimDuration(other, 'hit');
+        }
+        other.punchTimer = 0;
+      }
+    });
+    // Slam animation on gifter
+    if (p.alive) { setPlayerAnim(p, 'slam', 4); p.punchTimer = getAnimDuration(p, 'slam'); }
+    highlightGifter(p, 0xff4400, 3.0);
+    spawnExplosion(p.x, 0.5, p.z);
+    SFX.giftBig();
+    addNotification(`<strong>${p.nickname}</strong> sèvi ak OND CHÒK!`, 'gift');
+    queueVoiceEvent('sumo_gift_power', { nickname: p.nickname, powerName: 'OND CHÒK', diamonds, effect: 'Yon gwo kou atè ki voye tout jwè ki toupre yo vole!' }, 3);
+    showPowerFlash();
+    showGiftBanner(p.nickname, 'OND CHÒK', '#ff4400', diamonds);
+    shakeCamera(1.0);
+
+  } else if (diamonds >= 11) {
+    // MEDIUM: GROUND SLAM — charge + slam one area
+    p.score += 20;
+    const { target: nearest, dist: nearDist } = findNearestAlive(p);
+    if (nearest && nearDist < 6) {
+      // Rush toward nearest + big knockback
+      const dx = nearest.x - p.x, dz = nearest.z - p.z;
+      const nx = dx / nearDist, nz = dz / nearDist;
+      nearest.vx += nx * 6; nearest.vz += nz * 6;
+      nearest.vy = 3; nearest.onGround = false;
+      nearest.lastPushedBy = p.uniqueId;
+      setPlayerAnim(nearest, 'hit', 3); nearest.hitTimer = getAnimDuration(nearest, 'hit'); nearest.punchTimer = 0;
+      // Also push nearby players (smaller AoE) + hit animation
+      players.forEach(other => {
+        if (other.uniqueId === p.uniqueId || other.uniqueId === nearest.uniqueId || !other.alive) return;
+        const odx = other.x - p.x, odz = other.z - p.z;
+        const odist = Math.sqrt(odx * odx + odz * odz);
+        if (odist < 4 && odist > 0.1) {
+          const force = 3 * (1 - odist / 4);
+          other.vx += (odx / odist) * force; other.vz += (odz / odist) * force;
+          other.vy = 1.5; other.onGround = false;
+          other.lastPushedBy = p.uniqueId;
+          setPlayerAnim(other, 'hit', 3); other.hitTimer = getAnimDuration(other, 'hit'); other.punchTimer = 0;
+        }
+      });
+      SFX.giftMedium();
+      addNotification(`<strong>${p.nickname}</strong> bay <strong>${nearest.nickname}</strong> yon GWO KOU ATÈ!`, 'gift');
+    } else {
+      addNotification(`<strong>${p.nickname}</strong> sèvi ak GWO KOU ATÈ!`, 'gift');
+    }
+    // Ground slam animation on gifter
+    if (p.alive) { setPlayerAnim(p, 'groundslam', 3); p.punchTimer = getAnimDuration(p, 'groundslam'); }
+    highlightGifter(p, 0xffaa00, 2.5);
+    spawnShockwave(p.x, 0.3, p.z);
+    showGiftBanner(p.nickname, 'GWO KOU ATÈ', '#ffaa00', diamonds);
+
+  } else {
+    // SMALL (1-10): POWER TANTRUM — 2x knockback for 5s + flying kick
+    p.score += 5;
+    p.pushPower = p.basePushPower * 2;
+    setTimeout(() => { if (p) p.pushPower = p.basePushPower; }, 5000);
+    // Tantrum animation
+    if (p.alive) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
+    highlightGifter(p, 0x44ff44, 2.0);
+    SFX.giftSmall();
+    addNotification(`<strong>${p.nickname}</strong> gen PLIS FÒS! Pouse 2 fwa pi fò pandan 5 s!`, 'power');
+  }
+}
+
+async function handleFollow(data) {
+  let p = players.get(data.uniqueId);
+  if (!p) { // Auto-join on follow as a reward
+    p = await createPlayer(data);
+    if (p) addNotification(`<strong>${p.nickname}</strong> suiv kont lan epi antre nan jwèt la! 👊`, 'power');
+    if (!p) return;
+  }
+  p.score += 10;
+  p.basePushPower = Math.min(p.basePushPower * 1.3, 3.0);
+  p.pushPower = p.basePushPower;
+  // Tantrum flex animation
+  if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
+  addNotification(`<strong>${p.nickname}</strong> suiv kont lan! +30% FÒS!`, 'power');
+}
+
+async function handleShare(data) {
+  let p = players.get(data.uniqueId);
+  if (!p) {
+    // Auto-join on share
+    p = await createPlayer(data);
+    if (!p) return;
+    SFX.join();
+  }
+  p.score += 5;
+  p.speedBoost = 3;
+  p.shieldHits = Math.max(p.shieldHits, 1);
+  // Block/shield animation
+  if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'block', 2); p.punchTimer = getAnimDuration(p, 'block'); }
+  addNotification(`<strong>${p.nickname}</strong> pataje dirèk la! Vitès + Pwoteksyon!`, 'power');
+}
+
+function getLeader() {
+  let leader = null;
+  players.forEach(p => {
+    if (p.alive && (!leader || p.score > leader.score)) leader = p;
+  });
+  return leader;
+}
+
+// ===== CHAT BUBBLE =====
+function showChatBubble(player, text) {
+  if (!player.chatSprite || !player.chatCanvas) return;
+  if (!text || !text.trim()) return; // Skip empty messages
+  const c = player.chatCanvas;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 128);
+
+  // Truncate long messages
+  const msg = text.length > 20 ? text.slice(0, 20) + '...' : text;
+
+  // Draw bubble background
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.beginPath();
+  ctx.roundRect(10, 10, 492, 90, 20);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Draw text
+  ctx.font = 'bold 36px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(msg, 256, 68);
+
+  // Update texture
+  player.chatSprite.material.map.needsUpdate = true;
+  player.chatSprite.visible = true;
+
+  // Hide after 3 seconds
+  if (player._chatTimeout) clearTimeout(player._chatTimeout);
+  player._chatTimeout = setTimeout(() => {
+    if (player.chatSprite) player.chatSprite.visible = false;
+  }, 3000);
+}
+
+// ===== NOTIFICATIONS =====
+function addNotification(html, type = '') {
+  const container = document.getElementById('notifications');
+  const el = document.createElement('div');
+  el.className = `notif ${type}`;
+  el.innerHTML = html;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+  while (container.children.length > 6) container.removeChild(container.firstChild);
+}
+
+// ===== POWER FLASH =====
+function showPowerFlash() {
+  const el = document.getElementById('powerFlash');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 200);
+}
+
+// Big gift announcement — fullscreen overlay for VIP/Big gifts
+function showGiftBanner(nickname, tierName, tierColor, diamonds) {
+  let banner = document.getElementById('giftBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'giftBanner';
+    banner.style.cssText = `
+      position:absolute; top:0; left:0; width:100%; height:100%;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      pointer-events:none; z-index:200; opacity:0; transition:opacity 0.3s;
+    `;
+    banner.innerHTML = `
+      <div id="giftTier" style="font-size:14px;font-weight:900;letter-spacing:4px;text-transform:uppercase;margin-bottom:4px;"></div>
+      <div id="giftUser" style="font-size:24px;font-weight:900;text-shadow:0 0 20px rgba(0,0,0,0.8);"></div>
+      <div id="giftDiamonds" style="font-size:12px;margin-top:4px;opacity:0.8;"></div>
+    `;
+    document.querySelector('.game-frame').appendChild(banner);
+  }
+  document.getElementById('giftTier').textContent = tierName;
+  document.getElementById('giftTier').style.color = tierColor;
+  document.getElementById('giftUser').textContent = nickname;
+  document.getElementById('giftUser').style.color = '#fff';
+  document.getElementById('giftDiamonds').textContent = `${diamonds} dyaman`;
+  document.getElementById('giftDiamonds').style.color = tierColor;
+  banner.style.opacity = '1';
+  banner.style.background = `radial-gradient(ellipse at center, ${tierColor}44 0%, transparent 70%)`;
+  clearTimeout(banner._timer);
+  banner._timer = setTimeout(() => { banner.style.opacity = '0'; }, 2500);
+}
+
+// ===== GIFTER HIGHLIGHT — glowing aura so you can see who did it =====
+function highlightGifter(player, color, duration) {
+  if (!player || !player.model) return;
+  // Add a glowing sphere around the gifter
+  const auraGeo = new THREE.SphereGeometry(1.2, 16, 12);
+  const auraMat = new THREE.MeshBasicMaterial({
+    color: color, transparent: true, opacity: 0.4, side: THREE.BackSide
+  });
+  const aura = new THREE.Mesh(auraGeo, auraMat);
+  aura.position.y = 0.8;
+  player.model.add(aura);
+
+  // Pulse the aura
+  const startTime = Date.now();
+  const pulseInterval = setInterval(() => {
+    const elapsed = (Date.now() - startTime) / 1000;
+    if (elapsed > duration) {
+      player.model.remove(aura);
+      auraGeo.dispose(); auraMat.dispose();
+      clearInterval(pulseInterval);
+      return;
+    }
+    auraMat.opacity = 0.2 + Math.sin(elapsed * 8) * 0.2;
+    aura.scale.setScalar(1.0 + Math.sin(elapsed * 6) * 0.15);
+  }, 50);
+}
+
+// ===== PARTICLES =====
+const particles = [];
+
+function spawnPushParticles(x, y, z) {
+  for (let i = 0; i < 6; i++) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 4, 3),
+      new THREE.MeshStandardMaterial({ color: 0xff8800, emissive: 0xff4400, emissiveIntensity: 1 })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 3,
+      vy: Math.random() * 2 + 1,
+      vz: (Math.random() - 0.5) * 3,
+      life: 0.6 + Math.random() * 0.3,
+    });
+  }
+}
+
+function spawnSplash(x, y, z, color) {
+  for (let i = 0; i < 15; i++) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 4, 3),
+      new THREE.MeshStandardMaterial({ color: color || 0xff4444, emissive: color || 0xff2200, emissiveIntensity: 1.5 })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 6,
+      vy: Math.random() * 5 + 2,
+      vz: (Math.random() - 0.5) * 6,
+      life: 1.0 + Math.random() * 0.5,
+    });
+  }
+}
+
+function spawnExplosion(x, y, z) {
+  for (let i = 0; i < 25; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 3 + Math.random() * 5;
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 4, 3),
+      new THREE.MeshStandardMaterial({ color: 0xff4400, emissive: 0xff2200, emissiveIntensity: 2 })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    particles.push({
+      mesh,
+      vx: Math.cos(angle) * speed,
+      vy: Math.random() * 4 + 1,
+      vz: Math.sin(angle) * speed,
+      life: 0.8 + Math.random() * 0.4,
+    });
+  }
+}
+
+function spawnShockwave(x, y, z) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.5, 0.1, 8, 32),
+    new THREE.MeshStandardMaterial({ color: 0xff8800, emissive: 0xff6600, emissiveIntensity: 2, transparent: true, opacity: 1 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, y, z);
+  scene.add(ring);
+  particles.push({ mesh: ring, vx: 0, vy: 0, vz: 0, life: 0.8, isRing: true, ringScale: 0.5 });
+}
+
+function spawnConfetti(x, y, z) {
+  const colors = [0xff4444, 0xff8800, 0xffcc00, 0x44cc44, 0x4488ff, 0xaa44ff];
+  for (let i = 0; i < 40; i++) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.02),
+      new THREE.MeshStandardMaterial({ color: colors[i % colors.length] })
+    );
+    mesh.position.set(x + (Math.random() - 0.5) * 2, y + Math.random() * 2, z + (Math.random() - 0.5) * 2);
+    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    scene.add(mesh);
+    particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 4,
+      vy: Math.random() * 3 + 2,
+      vz: (Math.random() - 0.5) * 4,
+      life: 2.5 + Math.random(),
+      spin: true,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      scene.remove(p.mesh);
+      particles.splice(i, 1);
+      continue;
+    }
+    if (p.isRing) {
+      p.ringScale += dt * 12;
+      p.mesh.scale.set(p.ringScale, p.ringScale, 1);
+      p.mesh.material.opacity = Math.max(0, p.life / 0.8);
+    } else {
+      p.vy -= 8 * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      if (p.spin) {
+        p.mesh.rotation.x += dt * 5;
+        p.mesh.rotation.y += dt * 3;
+      }
+      p.mesh.material.opacity = Math.min(1, p.life * 2);
+    }
+  }
+}
+
+// ===== LEADERBOARD =====
+function updateLeaderboard() {
+  sumoScores.update(players);
+  const sorted = sumoScores.top(5);
+  const container = document.getElementById('lbRows');
+  if (!sorted.length) {
+    container.replaceChildren(Object.assign(document.createElement('div'), { className:'lb-empty', textContent:'N ap tann premye pwen yo' }));
+    return;
+  }
+  container.replaceChildren(...sorted.map((p, i) => {
+    const row = document.createElement('div'); row.className = 'lb-row';
+    const name = Object.assign(document.createElement('span'), { className:'lb-name', textContent:p.nickname, title:p.nickname });
+    const meta = Object.assign(document.createElement('span'), { className:'lb-meta', textContent:`🏆 ${p.wins} · ⚔ ${p.kills}` });
+    const player = document.createElement('div'); player.className = 'lb-player'; player.append(name, meta);
+    row.append(
+      Object.assign(document.createElement('span'), { className:'lb-rank', textContent:i === 0 && p.score > 0 ? '👑' : String(i + 1) }),
+      player,
+      Object.assign(document.createElement('span'), { className:'lb-score', textContent:`+${p.score}` })
+    );
+    return row;
+  }));
+}
+
+// ===== CAMERA =====
+let cameraOrbitAngle = 0;
+let cameraShakeTimer = 0;
+let autoCamEnabled = true; // AFK auto camera — on by default
+let autoCamFocusTimer = 0; // Timer for switching focus points
+let autoCamTarget = { x: 0, z: 0 }; // Current focus point
+
+function findClosestFight() {
+  // Find the two closest alive players — that's where the action is
+  const alive = Array.from(players.values()).filter(p => p.alive);
+  if (alive.length < 2) return { x: 0, z: 0 };
+  let minDist = Infinity, bestA = null, bestB = null;
+  for (let i = 0; i < alive.length; i++) {
+    for (let j = i + 1; j < alive.length; j++) {
+      const dx = alive[i].x - alive[j].x, dz = alive[i].z - alive[j].z;
+      const d = dx * dx + dz * dz;
+      if (d < minDist) { minDist = d; bestA = alive[i]; bestB = alive[j]; }
+    }
+  }
+  if (bestA && bestB) return { x: (bestA.x + bestB.x) / 2, z: (bestA.z + bestB.z) / 2 };
+  return { x: 0, z: 0 };
+}
+
+function updateCamera(dt) {
+  orbitControls.update();
+
+  // Camera shake (works in any state)
+  if (cameraShakeTimer > 0) {
+    cameraShakeTimer -= dt;
+    camera.position.x += (Math.random() - 0.5) * 0.3;
+    camera.position.y += (Math.random() - 0.5) * 0.2;
+  }
+
+  // Focus mode — orbit close around selected player (debug)
+  if (focusCamEnabled && focusPlayer && focusPlayer.model) {
+    cameraOrbitAngle += dt * 0.04;
+    const fp = focusPlayer;
+    const orbitDist = 3.0;
+    const targetX = fp.x + Math.sin(cameraOrbitAngle * 1.5) * orbitDist;
+    const targetZ = fp.z + Math.cos(cameraOrbitAngle * 1.5) * orbitDist;
+    const targetY = 2.5;
+    const lookTarget = new THREE.Vector3(fp.x, 1.0, fp.z);
+    camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), dt * 4);
+    orbitControls.target.lerp(lookTarget, dt * 4);
+    return;
+  }
+
+  // Winner celebration — slow orbit around winner
+  if (roundState === 'ENDED') {
+    const winner = getWinner();
+    if (winner) {
+      cameraOrbitAngle += dt * 0.3;
+      const orbitDist = 2.5;
+      const targetX = winner.x + Math.sin(cameraOrbitAngle) * orbitDist;
+      const targetZ = winner.z + Math.cos(cameraOrbitAngle) * orbitDist;
+      const targetY = 1.8;
+      const lookTarget = new THREE.Vector3(winner.x, 1.0, winner.z);
+      camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), dt * 4);
+      orbitControls.target.lerp(lookTarget, dt * 4);
+      return;
+    }
+  }
+
+  // AFK Auto Camera — slowly orbit arena, focus on fights during ACTIVE
+  if (autoCamEnabled && !focusCamEnabled) {
+    cameraOrbitAngle += dt * 0.15; // slow orbit speed
+
+    if (roundState === 'ACTIVE') {
+      // Periodically switch focus to where action is
+      autoCamFocusTimer -= dt;
+      if (autoCamFocusTimer <= 0) {
+        autoCamFocusTimer = 3 + Math.random() * 2; // switch every 3-5s
+        const fight = findClosestFight();
+        autoCamTarget.x = fight.x;
+        autoCamTarget.z = fight.z;
+      }
+      // Dynamic height/distance based on arena size
+      const camDist = Math.max(8, arenaRadius * 1.1);
+      const camHeight = Math.max(10, arenaRadius * 0.8);
+      const targetX = autoCamTarget.x + Math.sin(cameraOrbitAngle) * camDist;
+      const targetZ = autoCamTarget.z + Math.cos(cameraOrbitAngle) * camDist;
+      const lookTarget = new THREE.Vector3(autoCamTarget.x, 0.5, autoCamTarget.z);
+      camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), dt * 1.5);
+      orbitControls.target.lerp(lookTarget, dt * 1.5);
+    } else {
+      // WAITING / COUNTDOWN / INTERMISSION — gentle wide orbit around center
+      const camDist = 14;
+      const camHeight = 16;
+      const targetX = Math.sin(cameraOrbitAngle) * camDist;
+      const targetZ = Math.cos(cameraOrbitAngle) * camDist;
+      const lookTarget = new THREE.Vector3(0, 0.5, 0);
+      camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), dt * 1.0);
+      orbitControls.target.lerp(lookTarget, dt * 1.0);
+    }
+  }
+}
+
+function shakeCamera(duration = 0.3) {
+  cameraShakeTimer = duration;
+}
+
+// ===== AUTO-PLAY / BOT SYSTEM =====
+let autoPlay = false;
+let autoTimer = 0;
+
+function updateAutoPlay(dt) {
+  if (!autoPlay || roundState !== 'ACTIVE') return;
+  autoTimer -= dt;
+  if (autoTimer <= 0) {
+    autoTimer = 0.3 + Math.random() * 0.5;
+    // Random action on random alive player
+    const alive = Array.from(players.values()).filter(p => p.alive);
+    if (alive.length === 0) return;
+    const target = alive[Math.floor(Math.random() * alive.length)];
+    const action = Math.random();
+    if (action < 0.6) {
+      // Push
+      handleLike({ uniqueId: target.uniqueId, nickname: target.nickname, likeCount: 1 });
+    } else if (action < 0.85) {
+      // Rotate aim
+      handleChat({ uniqueId: target.uniqueId, nickname: target.nickname, comment: '' });
+    } else {
+      // Small gift
+      handleGift({ uniqueId: target.uniqueId, nickname: target.nickname, diamondCount: Math.random() < 0.3 ? 10 : 1, giftName: 'Woz', repeatCount: 1 });
+    }
+  }
+}
+
+// ===== DEBUG KEYS =====
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea, select, button') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const key = e.key.toUpperCase();
+  switch (key) {
+    case 'T': {
+      const id = 'test_' + Math.floor(Math.random() * 10000);
+      (async () => { await createPlayer({ uniqueId: id, nickname: 'Testè_' + id.slice(-4) }); })();
+      break;
+    }
+    case 'D':
+      (async () => {
+        for (let i = 0; i < 10; i++) {
+          const id = 'bot_' + Math.floor(Math.random() * 10000);
+          await createPlayer({ uniqueId: id, nickname: 'Wobo_' + id.slice(-4) });
+        }
+      })();
+      break;
+    case 'L': {
+      const alive = Array.from(players.values()).filter(p => p.alive);
+      if (alive.length > 0) {
+        const t = alive[Math.floor(Math.random() * alive.length)];
+        handleLike({ uniqueId: t.uniqueId, nickname: t.nickname, likeCount: 3 });
+      }
+      break;
+    }
+    case 'B': {
+      // Cycle through gift tiers: 5 → 50 → 200 → 500
+      if (!window._giftTier) window._giftTier = 0;
+      const tiers = [
+        { diamonds: 5, name: 'Woz (Ti kado)' },
+        { diamonds: 50, name: 'Lyon (Kado mwayen)' },
+        { diamonds: 200, name: 'Linivè (Gwo kado)' },
+        { diamonds: 500, name: 'TikTok (VIP)' },
+      ];
+      const tier = tiers[window._giftTier % tiers.length];
+      window._giftTier++;
+      const alive = Array.from(players.values()).filter(p => p.alive);
+      if (alive.length > 0) {
+        const t = alive[Math.floor(Math.random() * alive.length)];
+        handleGift({ uniqueId: t.uniqueId, nickname: t.nickname, diamondCount: tier.diamonds, giftName: tier.name, repeatCount: 1 });
+        addNotification(`[TÈS] Kado ${tier.diamonds} dyaman (${tier.name}) pou ${t.nickname}`, 'gift');
+      }
+      break;
+    }
+    case 'K': {
+      const alive = Array.from(players.values()).filter(p => p.alive);
+      if (alive.length > 0) {
+        const t = alive[Math.floor(Math.random() * alive.length)];
+        t.vy = -5; t.onGround = false;
+      }
+      break;
+    }
+    case 'R':
+      if (roundState === 'WAITING' || roundState === 'INTERMISSION') {
+        if (players.size >= MIN_PLAYERS_TO_START) {
+          setRoundState('COUNTDOWN');
+        } else {
+          addNotification(`Fòk gen omwen ${MIN_PLAYERS_TO_START} jwè! (${players.size}/${MIN_PLAYERS_TO_START})`);
+        }
+      }
+      break;
+    case 'A':
+      autoPlay = !autoPlay;
+      addNotification(autoPlay ? 'Jwèt otomatik: WI' : 'Jwèt otomatik: NON');
+      break;
+    case 'C': {
+      // Simulate chat — if players exist, send chat bubble; otherwise join
+      const existing = Array.from(players.values());
+      if (existing.length > 0) {
+        const msgs = ['Haha!', 'Ann ale!', 'Pouse li!', 'Bèl jwèt!', 'Kouri!', 'Dwat!', 'Gòch!', 'Bravo!'];
+        const t = existing[Math.floor(Math.random() * existing.length)];
+        handleChat({ uniqueId: t.uniqueId, nickname: t.nickname, comment: msgs[Math.floor(Math.random() * msgs.length)] });
+      } else {
+        const id = 'chat_' + Math.floor(Math.random() * 10000);
+        handleChat({ uniqueId: id, nickname: 'Patisipan_' + id.slice(-4), comment: 'antre' });
+      }
+      break;
+    }
+    case 'S':
+      arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
+      updateArenaVisuals();
+      addNotification(`Reyon arèn nan redui a ${arenaRadius.toFixed(1)}`);
+      break;
+    case 'V':
+      window._debugAction('autocam');
+      break;
+    // === ANIM CYCLE DEBUG: keys 1-9, 0, Q, E, F, G ===
+    case '1': case '2': case '3': case '4': case '5': case '6': case '7':
+    case '8': case '9': case '0': case 'Q': case 'E': case 'F': case 'G': {
+      const allAnims = [
+        'idle', 'walk', 'run', 'punch', 'hit', 'death', 'dance',
+        'slam', 'dodge', 'block', 'spin', 'tantrum', 'kick', 'groundslam'
+      ];
+      const keyMap = { '1':0, '2':1, '3':2, '4':3, '5':4, '6':5, '7':6, '8':7, '9':8, '0':9, 'Q':10, 'E':11, 'F':12, 'G':13 };
+      const idx = keyMap[key];
+      const animName = allAnims[idx];
+      const first = players.values().next().value;
+      if (first) {
+        setPlayerAnim(first, animName, 6); // debug override — max priority
+        first.punchTimer = 3; first.hitTimer = 0;
+        addNotification(`[${key}] ${ANIMATION_LABELS[animName]}`);
+      }
+      break;
+    }
+  }
+});
+
+// ===== SOCKET.IO =====
+const params = new URLSearchParams(window.location.search);
+const ROOM = params.get('room') || '';
+
+let socket = null;
+function connectSocket() {
+  const ioScript = document.createElement('script');
+  ioScript.src = '/socket.io/socket.io.js';
+  ioScript.onload = () => {
+    socket = io({ query: { room: ROOM } });
+    socket.on('connect', () => { document.getElementById('hostConnection').textContent = 'Sèvè jwèt la konekte'; });
+    socket.on('disconnect', () => { document.getElementById('hostConnection').textContent = 'Sèvè dekonekte · ap eseye ankò…'; });
+    socket.on('connect_error', () => { document.getElementById('hostConnection').textContent = 'Koneksyon an poko disponib'; });
+    socket.on('connection-status', state => {
+      if (state.connected) document.getElementById('hostConnection').textContent = state.roomId === 'DEMO-MODE' ? 'Mòd demonstrasyon' : 'Live TikTok la konekte';
+      else if (state.error) document.getElementById('hostConnection').textContent = 'Tcheke koneksyon live la sou dashboard la';
+    });
+
+    socket.on('like', (data) => {
+      handleLike(data);
+    });
+
+    socket.on('chat', (data) => {
+      handleChat(data);
+    });
+
+    socket.on('gift', (data) => {
+      handleGift(data);
+    });
+
+    socket.on('follow', (data) => {
+      handleFollow(data);
+    });
+
+    socket.on('share', (data) => {
+      handleShare(data);
+    });
+
+    socket.on('viewer-join', async (data) => {
+      // Auto-join: create player when viewer enters the live
+      if (!players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
+        const p = await createPlayer(data);
+        if (p) {
+          SFX.join();
+          queueVoiceEvent('sumo_join', { nickname: p.nickname, character: p._meshyId || null }, 1);
+        }
+      }
+      // Track for voice greeting
+      handleViewerJoin(data);
+    });
+
+    socket.on('room-stats', (data) => {
+      // Could display viewer count
+    });
+
+    console.log('Socket connected, room:', ROOM || '(default)');
+  };
+  document.head.appendChild(ioScript);
+}
+
+// ===== MAIN LOOP =====
+const clock = new THREE.Clock();
+let leaderboardTimer = 0;
+let inactiveCheckTimer = 10;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (!gamePaused) {
+    updateRoundState(dt);
+    updatePhysics(dt);
+    updateAnimations(dt);
+    updateParticles(dt);
+    updateAutoPlay(dt);
+    updateInviteTimer(dt);
+  }
+  updateCamera(dt);
+  hostControls.update(dt);
+
+  // Water animation
+  water.material.emissiveIntensity = 0.3 + Math.sin(Date.now() * 0.002) * 0.1;
+
+  // Leaderboard refresh
+  leaderboardTimer -= dt;
+  if (leaderboardTimer <= 0) {
+    updateLeaderboard();
+    leaderboardTimer = 1;
+  }
+
+  // Inactive player cleanup — remove players with no activity for 60s
+  // Only during WAITING or INTERMISSION (don't remove mid-round)
+  if (!gamePaused) inactiveCheckTimer -= dt;
+  if (inactiveCheckTimer <= 0) {
+    inactiveCheckTimer = 10; // check every 10 seconds
+    if (roundState === 'WAITING' || roundState === 'INTERMISSION') {
+      const now = Date.now();
+      const INACTIVE_MS = 60000; // 60 seconds
+      const toRemove = [];
+      players.forEach(p => {
+        if (now - p.lastActive > INACTIVE_MS) toRemove.push(p);
+      });
+      toRemove.forEach(p => {
+        addNotification(`<strong>${p.nickname}</strong> soti nan jwèt la (inaktif)`, '');
+        removePlayer(p.uniqueId);
+      });
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ===== DEBUG PANEL SETUP =====
+function setupDebugPanel() {
+  const container = document.getElementById('spawnButtons');
+  if (!container) return;
+
+  // Spawn specific character buttons
+  for (const mc of MESHY_CHARACTERS) {
+    const btn = document.createElement('button');
+    btn.className = 'dbtn spawn';
+    btn.textContent = mc.id;
+    btn.onclick = async () => {
+      const id = mc.id.toLowerCase() + '_' + Math.floor(Math.random() * 10000);
+      // Force this specific character by temporarily limiting meshyTemplates
+      const backup = { ...meshyTemplates };
+      const keep = meshyTemplates[mc.id];
+      for (const k of Object.keys(meshyTemplates)) delete meshyTemplates[k];
+      meshyTemplates[mc.id] = keep;
+      await createPlayer({ uniqueId: id, nickname: mc.id + '_' + id.slice(-4) });
+      // Restore all
+      for (const k of Object.keys(backup)) meshyTemplates[k] = backup[k];
+    };
+    container.appendChild(btn);
+  }
+
+  // Spawn all button
+  const allBtn = document.createElement('button');
+  allBtn.className = 'dbtn spawn';
+  allBtn.textContent = 'TOUT (1 chak)';
+  allBtn.onclick = async () => {
+    for (const mc of MESHY_CHARACTERS) {
+      const id = mc.id.toLowerCase() + '_' + Math.floor(Math.random() * 10000);
+      const backup = { ...meshyTemplates };
+      const keep = meshyTemplates[mc.id];
+      for (const k of Object.keys(meshyTemplates)) delete meshyTemplates[k];
+      meshyTemplates[mc.id] = keep;
+      await createPlayer({ uniqueId: id, nickname: mc.id + '_' + id.slice(-4) });
+      for (const k of Object.keys(backup)) meshyTemplates[k] = backup[k];
+    }
+  };
+  container.appendChild(allBtn);
+}
+
+// ===== FOCUS MODE =====
+let focusPlayer = null;
+let focusCamEnabled = false;
+
+function clearPlayerFocus() {
+  focusPlayer = null;
+  focusCamEnabled = false;
+  document.getElementById('animSection').style.display = 'none';
+  setupFocusButtons();
+  addNotification('Kamera sispann suiv jwè a');
+}
+
+function setupFocusButtons() {
+  const container = document.getElementById('focusButtons');
+  if (!container) return;
+  container.innerHTML = '';
+
+  // Button per spawned player
+  players.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'dbtn';
+    btn.textContent = p.nickname;
+    if (focusPlayer && focusPlayer.uniqueId === p.uniqueId) {
+      btn.style.borderColor = '#ff4444';
+      btn.style.color = '#ff4444';
+    }
+    btn.onclick = () => {
+      if (focusPlayer?.uniqueId === p.uniqueId) {
+        clearPlayerFocus();
+        return;
+      }
+      focusPlayer = p;
+      focusCamEnabled = true;
+      setupFocusButtons(); // refresh highlight
+      showAnimButtons(p);
+      addNotification(`Kamera ap suiv ${p.nickname}`);
+    };
+    container.appendChild(btn);
+  });
+
+  // Unfocus button
+  if (focusPlayer) {
+    const ufBtn = document.createElement('button');
+    ufBtn.className = 'dbtn';
+    ufBtn.textContent = 'Sispann suiv';
+    ufBtn.style.color = '#ff8800';
+    ufBtn.onclick = clearPlayerFocus;
+    container.appendChild(ufBtn);
+  }
+}
+
+function showAnimButtons(p) {
+  const section = document.getElementById('animSection');
+  const container = document.getElementById('animButtons');
+  section.style.display = 'block';
+  container.innerHTML = '';
+
+  const allAnims = [
+    'idle', 'walk', 'run', 'punch', 'hit', 'death', 'dance',
+    'slam', 'dodge', 'block', 'spin', 'tantrum', 'kick', 'groundslam'
+  ];
+  const keyLabels = ['1','2','3','4','5','6','7','8','9','0','Q','E','F','G'];
+
+  allAnims.forEach((anim, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'dbtn';
+    btn.textContent = `[${keyLabels[i]}] ${ANIMATION_LABELS[anim]}`;
+    btn.style.fontSize = '10px';
+    btn.style.padding = '4px 6px';
+    btn.onclick = () => {
+      setPlayerAnim(p, anim, 6);
+      p.punchTimer = 5; p.hitTimer = 0;
+      addNotification(`[${keyLabels[i]}] ${ANIMATION_LABELS[anim]}`);
+    };
+    container.appendChild(btn);
+  });
+}
+
+// Wire up action buttons
+window._debugAction = function(action) {
+  const alive = Array.from(players.values()).filter(p => p.alive);
+  const t = alive.length > 0 ? alive[Math.floor(Math.random() * alive.length)] : null;
+  switch (action) {
+    case 'like':
+      if (t) handleLike({ uniqueId: t.uniqueId, nickname: t.nickname, likeCount: 3 });
+      break;
+    case 'gift':
+      if (!window._giftTier) window._giftTier = 0;
+      const tiers = [
+        { diamonds: 5, name: 'Woz (Ti kado)' },
+        { diamonds: 50, name: 'Lyon (Kado mwayen)' },
+        { diamonds: 200, name: 'Linivè (Gwo kado)' },
+        { diamonds: 500, name: 'TikTok (VIP)' },
+      ];
+      const tier = tiers[window._giftTier % tiers.length];
+      window._giftTier++;
+      if (t) {
+        handleGift({ uniqueId: t.uniqueId, nickname: t.nickname, diamondCount: tier.diamonds, giftName: tier.name, repeatCount: 1 });
+        addNotification(`[TÈS] Kado ${tier.diamonds} dyaman (${tier.name}) → ${t.nickname}`, 'gift');
+      }
+      break;
+    case 'kill':
+      if (t) { t.vy = -5; t.onGround = false; }
+      break;
+    case 'round':
+      if ((roundState === 'WAITING' || roundState === 'INTERMISSION') && players.size >= MIN_PLAYERS_TO_START) {
+        setRoundState('COUNTDOWN');
+      } else {
+        addNotification(`Fòk gen ${MIN_PLAYERS_TO_START}+ jwè (${players.size} kounye a)`);
+      }
+      break;
+    case 'auto':
+      autoPlay = !autoPlay;
+      addNotification(autoPlay ? 'Jwèt otomatik: WI' : 'Jwèt otomatik: NON');
+      break;
+    case 'shrink':
+      arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
+      updateArenaVisuals();
+      addNotification(`Reyon arèn nan redui a ${arenaRadius.toFixed(1)}`);
+      break;
+    case 'autocam':
+      autoCamEnabled = !autoCamEnabled;
+      const acBtn = document.getElementById('autoCamBtn');
+      acBtn.textContent = autoCamEnabled ? 'Kamera oto: WI' : 'Kamera oto: NON';
+      acBtn.style.background = autoCamEnabled ? '#44aaff' : '#222';
+      acBtn.style.color = autoCamEnabled ? '#fff' : '#ccc';
+      addNotification(autoCamEnabled ? 'Kamera otomatik: WI' : 'Kamera otomatik: NON');
+      break;
+  }
+};
+
+// ===== VOICE COMMENTARY SYSTEM =====
+let voiceEnabled = false;
+let voiceIsGenerating = false;
+let voiceIsPlaying = false;
+let activeVoiceAudio = null;
+const voiceQueue = []; // { eventType, eventData, priority }
+const voiceAudioQueue = []; // { url, text }
+const voiceRecentContext = [];
+const MAX_VOICE_CONTEXT = 5;
+const MAX_VOICE_QUEUE = 4;
+const VOICE_COOLDOWN = 3000; // min gap between API calls
+const SUMO_VOICE_ID = 'INmScOFtmeMGA4p0XRr1'; // Nurin — Malaysian female, upbeat & cheerful
+let lastVoiceTime = 0;
+let voiceSubtitleTimer = null;
+
+function toggleVoiceCommentary() {
+  voiceEnabled = !voiceEnabled;
+  const btn = document.getElementById('voiceToggleBtn');
+  const indicator = document.getElementById('voiceIndicator');
+  btn.textContent = voiceEnabled ? 'Vwa: WI' : 'Vwa: NON';
+  btn.style.background = voiceEnabled ? '#ec4899' : '#222';
+  btn.style.color = voiceEnabled ? '#fff' : '#ccc';
+  indicator.style.display = voiceEnabled ? 'block' : 'none';
+  if (voiceEnabled) {
+    // Unlock audio context for autoplay
+    ensureAudio();
+    document.getElementById('voiceStatusText').textContent = 'Vwa pare';
+  } else {
+    voiceQueue.length = 0;
+    voiceAudioQueue.splice(0).forEach(item => URL.revokeObjectURL(item.url));
+    if (activeVoiceAudio) {
+      const audio = activeVoiceAudio;
+      activeVoiceAudio = null;
+      audio.pause();
+      hostControls.releaseVoiceAudio(audio);
+      URL.revokeObjectURL(audio.src);
+    }
+    voiceIsPlaying = false;
+    document.getElementById('voiceSubtitle').style.display = 'none';
+    document.getElementById('voiceSpeakerIcon').textContent = '🎙️';
+  }
+}
+
+function testVoice() {
+  if (!voiceEnabled) toggleVoiceCommentary();
+  queueVoiceEvent('sumo_fight', {
+    round: roundNumber || 1,
+    playerCount: players.size || 3
+  }, 3);
+}
+
+// Queue a game event for voice commentary
+function queueVoiceEvent(eventType, eventData, priority = 1) {
+  if (!voiceEnabled) return;
+  // Drop low priority events if queue is full
+  if (voiceQueue.length >= MAX_VOICE_QUEUE) {
+    const lowIdx = voiceQueue.findIndex(q => q.priority < priority);
+    if (lowIdx !== -1) {
+      voiceQueue.splice(lowIdx, 1);
+    } else {
+      return; // queue full with higher priority
+    }
+  }
+  voiceQueue.push({ eventType, eventData, priority });
+  processVoiceQueue();
+}
+
+async function processVoiceQueue() {
+  if (!voiceEnabled) return;
+  if (voiceIsGenerating) return;
+  if (voiceQueue.length === 0) return;
+  if (Date.now() - lastVoiceTime < VOICE_COOLDOWN) {
+    setTimeout(processVoiceQueue, VOICE_COOLDOWN - (Date.now() - lastVoiceTime));
+    return;
+  }
+
+  // Pick highest priority event
+  voiceQueue.sort((a, b) => b.priority - a.priority);
+  const event = voiceQueue.shift();
+  voiceIsGenerating = true;
+  document.getElementById('voiceStatusText').textContent = 'Ap prepare kòmantè...';
+
+  try {
+    const res = await fetch('/api/voice/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: event.eventType,
+        eventData: event.eventData,
+        recentContext: voiceRecentContext,
+        room: ROOM,
+        voiceId: SUMO_VOICE_ID
+      }),
+    });
+
+    if (!res.ok) {
+      console.error('Voice API error:', res.status);
+      document.getElementById('voiceStatusText').textContent = 'Erè sèvis vwa';
+      return;
+    }
+
+    const text = decodeURIComponent(res.headers.get('X-Commentary-Text') || '');
+    const blob = await res.blob();
+    if (!voiceEnabled) return;
+
+    // Add to context
+    voiceRecentContext.push(`${event.eventType}: ${text}`);
+    if (voiceRecentContext.length > MAX_VOICE_CONTEXT) voiceRecentContext.shift();
+
+    lastVoiceTime = Date.now();
+    enqueueVoiceAudio(blob, text);
+  } catch (err) {
+    console.error('Voice commentary error:', err);
+    document.getElementById('voiceStatusText').textContent = 'Erè';
+  } finally {
+    voiceIsGenerating = false;
+    // Process next in queue
+    if (voiceQueue.length > 0) {
+      setTimeout(processVoiceQueue, 500);
+    }
+  }
+}
+
+function enqueueVoiceAudio(blob, text) {
+  if (voiceAudioQueue.length >= 3) {
+    // Drop oldest
+    const old = voiceAudioQueue.shift();
+    URL.revokeObjectURL(old.url);
+  }
+  const url = URL.createObjectURL(blob);
+  voiceAudioQueue.push({ url, text });
+  if (!voiceIsPlaying) playNextVoice();
+}
+
+function playNextVoice() {
+  if (!voiceEnabled || voiceAudioQueue.length === 0) {
+    voiceIsPlaying = false;
+    document.getElementById('voiceStatusText').textContent = 'Vwa pare';
+    document.getElementById('voiceSubtitle').style.display = 'none';
+    return;
+  }
+  voiceIsPlaying = true;
+  const item = voiceAudioQueue.shift();
+
+  // Show subtitle
+  const subtitleEl = document.getElementById('voiceSubtitle');
+  subtitleEl.textContent = item.text;
+  subtitleEl.style.display = 'block';
+  document.getElementById('voiceStatusText').textContent = 'Ap pale...';
+  document.getElementById('voiceSpeakerIcon').textContent = '🔊';
+
+  const audio = new Audio(item.url);
+  activeVoiceAudio = audio;
+  hostControls.attachVoiceAudio(audio);
+  audio.onended = () => {
+    if (activeVoiceAudio !== audio) return;
+    activeVoiceAudio = null;
+    hostControls.releaseVoiceAudio(audio);
+    URL.revokeObjectURL(item.url);
+    document.getElementById('voiceSpeakerIcon').textContent = '🎙️';
+    // Keep subtitle visible for 1 second after audio ends
+    clearTimeout(voiceSubtitleTimer);
+    voiceSubtitleTimer = setTimeout(() => {
+      subtitleEl.style.display = 'none';
+    }, 1000);
+    playNextVoice();
+  };
+  audio.onerror = () => {
+    if (activeVoiceAudio !== audio) return;
+    activeVoiceAudio = null;
+    hostControls.releaseVoiceAudio(audio);
+    URL.revokeObjectURL(item.url);
+    playNextVoice();
+  };
+  audio.play().catch(() => audio.onerror());
+}
+
+// ===== PROACTIVE VIEWER GREETING =====
+const viewerJoinBatch = [];
+let viewerBatchTimer = null;
+let totalViewersGreeted = 0;
+const VIEWER_BATCH_DELAY = 8000; // 8 seconds batching window
+const VIEWER_GREET_COOLDOWN = 30000; // min 30s between greetings
+let lastViewerGreetTime = 0;
+let inviteTimer = 0;
+const INVITE_INTERVAL = 120; // invite friends every 2 minutes
+
+function handleViewerJoin(data) {
+  // Collect viewers into a batch
+  viewerJoinBatch.push({
+    nickname: data.nickname || data.uniqueId || 'Yon moun',
+    uniqueId: data.uniqueId || '',
+  });
+
+  // Reset batch timer
+  if (viewerBatchTimer) clearTimeout(viewerBatchTimer);
+  viewerBatchTimer = setTimeout(flushViewerBatch, VIEWER_BATCH_DELAY);
+}
+
+function flushViewerBatch() {
+  if (viewerJoinBatch.length === 0) return;
+  if (!voiceEnabled) { viewerJoinBatch.length = 0; return; }
+  if (Date.now() - lastViewerGreetTime < VIEWER_GREET_COOLDOWN) {
+    viewerJoinBatch.length = 0;
+    return;
+  }
+
+  const batch = viewerJoinBatch.splice(0);
+  totalViewersGreeted += batch.length;
+  lastViewerGreetTime = Date.now();
+
+  const names = batch.map(v => v.nickname);
+  const nameStr = names.length <= 4
+    ? names.join(', ')
+    : names.slice(0, 3).join(', ') + ` ak ${names.length - 3} lòt moun`;
+
+  queueVoiceEvent('sumo_viewers_welcome', {
+    count: batch.length,
+    names: nameStr
+  }, 2);
+}
+
+// Periodic invite friends call — runs in animate loop
+function updateInviteTimer(dt) {
+  if (!voiceEnabled) return;
+  if (roundState !== 'ACTIVE') return;
+  inviteTimer -= dt;
+  if (inviteTimer <= 0) {
+    inviteTimer = INVITE_INTERVAL;
+
+    // Keep invitations in the same language as the Sumo interface.
+    const lang = 'Kreyòl ayisyen';
+
+    queueVoiceEvent('sumo_invite_friends', {
+      playerCount: players.size,
+      viewerCount: totalViewersGreeted,
+      language: lang
+    }, 1);
+  }
+}
+
+window._toggleVoice = toggleVoiceCommentary;
+window._testVoice = testVoice;
+
+// ===== HOST CONTROLS =====
+let announcementTimer = null;
+function showHostAnnouncement(text) {
+  const banner = document.getElementById('hostAnnouncement');
+  clearTimeout(announcementTimer);
+  banner.textContent = text;
+  banner.classList.toggle('show', Boolean(text));
+  if (text) announcementTimer = setTimeout(() => banner.classList.remove('show'), 12000);
+}
+
+function setGamePaused(paused) {
+  gamePaused = paused;
+  document.getElementById('pauseOverlay').hidden = !paused;
+}
+
+function seekRound(elapsed) {
+  if (roundState !== 'ACTIVE') return;
+  roundTimer = Math.max(0, Math.min(activeRoundDuration, activeRoundDuration - elapsed));
+  const shrink = 1 - roundTimer / activeRoundDuration;
+  arenaRadius = ARENA_START_RADIUS - (ARENA_START_RADIUS - ARENA_END_RADIUS) * shrink;
+  updateArenaVisuals();
+}
+
+const hostControls = createHostControls({
+  getGameState: () => ({
+    phase: roundState, round: roundNumber, paused: gamePaused,
+    remaining: Math.max(0, roundTimer), duration: activeRoundDuration,
+    players: players.size, alive: countAlivePlayers(), minimum: MIN_PLAYERS_TO_START,
+  }),
+  onEffectsVolume(value) {
+    sumoSounds.setVolume(value);
+  },
+  onConfig({ duration, minimum }) {
+    if ([45, 60, 90, 120, 180].includes(duration)) configuredRoundDuration = duration;
+    if (Number.isInteger(minimum) && minimum >= 1 && minimum <= 5) MIN_PLAYERS_TO_START = minimum;
+    if (roundState === 'WAITING') showBanner('N AP TANN', `Fòk gen ${MIN_PLAYERS_TO_START} jwè...`);
+  },
+  onAnnouncement: showHostAnnouncement,
+  onAction(action, value) {
+    switch (action) {
+      case 'pause': setGamePaused(!gamePaused); break;
+      case 'next':
+        if (players.size < MIN_PLAYERS_TO_START) return;
+        setGamePaused(false);
+        if (roundState === 'ACTIVE') setRoundState('ENDED');
+        else setRoundState('COUNTDOWN');
+        break;
+      case 'seek': seekRound(value); break;
+      case 'back': seekRound(activeRoundDuration - roundTimer - 10); break;
+      case 'forward': seekRound(activeRoundDuration - roundTimer + 10); break;
+      case 'clear-message': showHostAnnouncement(''); break;
+      case 'wide-camera': clearPlayerFocus(); break;
+    }
+  },
+});
+if (new URLSearchParams(window.location.search).has('capture')) document.body.classList.add('capture');
+
+// ===== INIT =====
+async function init() {
+  await loadAssets();
+  setupDebugPanel();
+  connectSocket();
+  setRoundState('WAITING');
+  animate();
+}
+
+init();
+</script>
+</body>
+</html>

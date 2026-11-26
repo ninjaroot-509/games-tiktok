@@ -1,0 +1,16 @@
+{
+  "source": "imma-luckysix",
+  "gameJsSha256": "688fa92fa397047afb22e653e59fe2bc92d7a8e716c5012caa23b5febb2b4cb6",
+  "functions": [
+    "createBall",
+    "resetDrawResult",
+    "resizeGameLayout",
+    "revealBall",
+    "updateDrawStats",
+    "buildDrumBalls",
+    "loopDrumBalls",
+    "updateGame"
+  ],
+  "visualOnly": true,
+  "financialEngineIncluded": false
+}
