@@ -1,0 +1,20 @@
+// One-time visual import. Runtime never reads or calls the original repositories.
+import { readFileSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import vm from 'node:vm';
+import { createHash } from 'node:crypto';
+const source = resolve(process.argv[2] || '../../paryaj/imma-luckysix');
+const target = resolve('public/lucky/visual');
+mkdirSync(join(target,'js'),{recursive:true});
+for (const dir of ['assets','css','js/vendor']) cpSync(join(source,dir),join(target,dir),{recursive:true});
+for (const file of ['plugins.js','sound.js','canvas.js','main.js','mobile.js','loader.js']) cpSync(join(source,'js',file),join(target,'js',file));
+const original=readFileSync(join(source,'js/game.js'),'utf8');
+const context={window:{location:{search:''}},URLSearchParams,$:{ajaxSetup(){}},console};
+vm.createContext(context);vm.runInContext(original,context,{timeout:1000});
+const names=['createBall','resetDrawResult','resizeGameLayout','revealBall','updateDrawStats','buildDrumBalls','loopDrumBalls','updateGame'];
+const settings=JSON.parse(JSON.stringify(context.gameSettings));delete settings.URL;delete settings.balance;
+const header='// Visual functions imported from imma-luckysix. No API, ticket, payout or wallet code.\n';
+const state={paused:false,drawing:false,result:false,typeIndex:0,specialIndex:0,betIndex:0,numbers:[],revealNumbers:[],bonusNumbers:[],colors:context.gameData.colors};
+writeFileSync(join(target,'js/presentation.js'),header+`var ballAssets=${JSON.stringify(context.ballAssets)};\nvar gameSettings=${JSON.stringify(settings)};\nvar textDisplay=${JSON.stringify(context.textDisplay)};\nvar gameData=${JSON.stringify(state)};\nvar playerData={bets:[],totalWin:0,balance:0};\nvar rotateData=${JSON.stringify(context.rotateData)};\nvar curPage='game';\n`+names.map(name=>context[name].toString()).join('\n\n'));
+writeFileSync(join(target,'provenance.json'),JSON.stringify({source:'imma-luckysix',gameJsSha256:createHash('sha256').update(original).digest('hex'),functions:names,visualOnly:true,financialEngineIncluded:false},null,2)+'\n');
+console.log('Imported local visual assets and '+names.length+' presentation functions. Source unchanged.');

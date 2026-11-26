@@ -1,0 +1,29 @@
+#castPanel{left:16px}
+.host-panel .host-section{flex-shrink:0}
+.host-panel input[type=number]{width:100%;background:#181515;border:1px solid #51403c;color:#eee4df;border-radius:8px;padding:8px}
+.host-panel a{text-decoration:none}
+.host-panel #debugValues{white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.6 monospace;color:#b4a7a3}
+.host-btn[aria-pressed=true]{border-color:#e99b78;color:#ffcaa8;background:#50382d}
+#avatarButtons .host-btn{flex-basis:75px}
+#leaderboard{pointer-events:auto;max-height:30%}
+#leaderboard .lb-row{cursor:pointer}
+#leaderboard .lb-row:focus-visible{outline:1px solid #ffc832;outline-offset:2px}
+#leaderboard .lb-row.focused{background:#ffc83222;border-radius:4px}
+#quizHUD{right:8px}
+#funCaptureLink{display:block}
+body.capture #debugValues{display:none}
+@media(max-aspect-ratio:4/3){#castPanel{left:12px}.host-panel-toggle{top:auto;bottom:8px}.host-panel{top:12px;bottom:56px}}
+
+.fun-audio-section{padding:10px 0}
+.fun-audio-section+.fun-audio-section{border-top:1px solid #3a2c2b}
+.fun-audio-section h3{margin-top:4px}
+.classroom-effects{position:absolute;inset:0;z-index:80;pointer-events:none;overflow:hidden;opacity:1}
+.classroom-effects::before{content:'';position:absolute;inset:0;border:12px solid transparent;box-shadow:inset 0 0 100px var(--celebration-color,#ffc832);opacity:0;transition:opacity .22s}
+.classroom-effects.glow::before{opacity:.17}
+.classroom-heart{position:absolute;display:block;color:#ff6b99;font-size:clamp(17px,3vw,35px);text-shadow:0 1px 8px #36172388;animation:classroomHeart 1.2s ease-out forwards}
+.classroom-tip{position:absolute;left:14px;right:14px;bottom:16%;z-index:100;padding:9px 12px;border:1px solid #ffc83266;border-radius:9px;background:#17152ce8;color:#ffe2a0;text-align:center;font-size:clamp(11px,1.6vh,20px);line-height:1.4;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}
+.classroom-tip.show{opacity:1;transform:translateY(0)}
+#quizHUD.question-enter{animation:classroomQuestion .5s ease-out}
+@keyframes classroomHeart{from{opacity:.9;transform:translate(-50%,0) scale(.8)}to{opacity:0;transform:translate(-50%,-65px) scale(1.2)}}
+@keyframes classroomQuestion{from{box-shadow:0 0 0 2px #ffc83277}to{box-shadow:0 0 0 10px #ffc83200}}
+@media(prefers-reduced-motion:reduce){.classroom-heart{animation:none;display:none}.classroom-tip,.classroom-effects::before{transition:none}#quizHUD.question-enter{animation:none}}

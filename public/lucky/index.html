@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ht"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lucky Live - Pou plezi</title><link rel="icon" href="/lucky/visual/assets/item_ball_1.png"><link rel="stylesheet" href="/live-panels.css"><link rel="stylesheet" href="/lucky/style.css"></head>
+<body>
+<main class="game-frame" id="luckyFrame">
+  <div class="tiktok-live-bar" aria-label="Enfòmasyon TikTok Live"><strong id="tiktokAccount">TikTok</strong><span id="tiktokLiveStatus" class="live-status">AP KONEKTE</span><span id="tiktokViewers" title="Moun k ap gade live la">👁 —</span><span id="tiktokLikes" title="Total likes live la">♥ —</span><span id="tiktokPlayers" title="Patisipan nan manch sa a">🎟 0</span></div>
+  <header class="stats-header" aria-label="Boules cho ak klasman live"><div class="live-bottom"><section><h3>BOUL CHO <small>CHWA MOUN YO</small></h3><div id="hotBalls" class="hot-balls"><span class="empty-copy">N ap tann chwa yo</span></div></section><section><h3>TOP LIVE <small>GAIN VITYÈL</small></h3><ol id="leaderboard"><li class="empty-copy">Poko gen rezilta</li></ol></section></div></header>
+  <section class="round-strip"><div><div class="phase-meta"><span id="roundLabel">MANCH 1</span><span id="modeBadge">VITYÈL</span></div><strong id="phaseLabel">AP KONEKTE…</strong><span id="phaseHint">Ekri boules ou nan kòmantè yo</span></div><strong id="countdown">--</strong></section>
+  <section class="lucky-stage"><iframe id="luckyCanvasFrame" title="Frame Lucky Six" src="/lucky/frame.html?v=20261026-resume3" allow="autoplay"></iframe><div id="playInstructions" class="play-instructions" hidden><strong>KIJAN POU JWE?</strong><p id="instructionSelection">Ekri 6 a 10 boules ant 1 ak 48 nan kòmantè yo.</p><div class="instruction-example"><small>EGZANP</small><b>1 2 3 4 5 6</b></div><p class="example-explanation">Chwazi <b>6 a 10 boules diferan</b>.<br>Mete espas ant nimewo yo. Mwens pase 6 pa aksepte.</p><p>Fòk omwen <b>6 boul ou chwazi soti</b> pou genyen.<br>Pozisyon dènye boul ou jwenn nan bay miltiplikatè a.<br><b>Egzanp gain: 10 GDS × x20 = 200 GDS vityèl</b> (san bonus).</p><small id="instructionStake">1 tikè · 10 GDS vityèl pou tout chwa a</small></div><div id="pausedBadge" hidden>JWÈT LA SOU POZ</div><div id="resultPanel" role="dialog" aria-modal="true" aria-label="Rezilta tikè yo" hidden></div><div id="liveNotice" role="status"></div><div id="notifications" aria-live="polite"></div><div id="hostAnnouncement" role="status"></div></section>
+  <footer class="fun-label">POU PLEZI !!!!!</footer>
+</main>
+<button class="host-panel-toggle music-toggle" data-panel-toggle="musicPanel" aria-controls="musicPanel" aria-expanded="false">♫ Mizik</button><button class="host-panel-toggle game-toggle" data-panel-toggle="debugPanel" aria-controls="debugPanel" aria-expanded="false">⚙ Kontwòl</button>
+  <aside id="musicPanel" class="host-panel" aria-label="Mizik ak son">
+    <header class="host-panel-header"><span class="host-eyebrow">ANBYANS LIVE LA</span><h2>Mizik & son</h2><p>Mete ritm lan jan ou vle.</p></header>
+    <section class="host-section">
+      <label class="file-picker" for="musicFiles">＋ Chwazi mizik ou</label>
+      <input id="musicFiles" class="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" multiple>
+      <p class="host-hint">Ou ka chwazi plizyè fichye son sou òdinatè ou.</p>
+      <div class="music-now"><span class="host-eyebrow">MIZIK KOUNYE A</span><strong id="musicTrackName">Pa gen mizik chwazi</strong><span id="musicStatus" role="status">Chwazi yon mizik pou kòmanse</span></div>
+      <label class="sr-only" for="musicSeek">Avanse oswa retounen nan mizik la</label>
+      <input id="musicSeek" type="range" min="0" max="1" step="0.1" value="0" disabled>
+      <div id="musicTime" class="time-label">0:00 / 0:00</div>
+      <div class="host-buttons music-transport">
+        <button id="musicPrevBtn" class="host-btn" aria-label="Mizik anvan">⏮</button>
+        <button id="musicPlayBtn" class="host-btn primary" disabled>▶ Jwe</button>
+        <button id="musicNextBtn" class="host-btn" aria-label="Pwochen mizik">⏭</button>
+      </div>
+      <div class="host-buttons"><button id="musicBackBtn" class="host-btn">−10 s</button><button id="musicStopBtn" class="host-btn">■ Kanpe</button><button id="musicForwardBtn" class="host-btn">+10 s</button></div>
+      <label for="musicPlaylist" class="host-label">Lis mizik ou</label>
+      <select id="musicPlaylist" size="3" aria-label="Chwazi yon mizik nan lis la"></select>
+      <label class="host-check"><input id="musicLoop" type="checkbox" checked> Repete lis mizik la</label>
+    </section>
+    <section class="host-section">
+      <h3>Volim yo</h3>
+      <button id="unlockEffectsBtn" class="host-btn full">🔊 Aktive son animasyon yo</button>
+      <p id="effectsStatus" class="host-hint" role="status">Klike yon fwa pou aktive son jwèt la.</p>
+      <label class="volume-label" for="musicVolume">Mizik <output id="musicVolumeValue">25%</output></label><input id="musicVolume" type="range" min="0" max="100" value="25">
+      <label class="volume-label" for="effectsVolume">Efè jwèt <output id="effectsVolumeValue">60%</output></label><input id="effectsVolume" type="range" min="0" max="100" value="60">
+      <label class="volume-label" for="commentaryVolume">Vwa kòmantè <output id="commentaryVolumeValue">75%</output></label><input id="commentaryVolume" type="range" min="0" max="100" value="75">
+      <label class="host-check"><input id="musicDuck" type="checkbox" checked> Bese mizik lè vwa a ap pale</label>
+      <button id="masterMuteBtn" class="host-btn full" aria-pressed="false">Koupe tout son</button>
+    </section>
+  </aside>
+<aside id="debugPanel" class="host-panel" aria-label="Kontwòl Lucky Live">
+<header class="host-panel-header"><span class="host-eyebrow">LUCKY SIX · TIKTOK LIVE</span><h2>Kontwòl live la</h2><p id="hostConnection" role="status">Ap konekte…</p></header>
+<form id="hostAuth" hidden><label class="host-label" for="hostPin">PIN animatè a</label><input id="hostPin" type="password" autocomplete="off"><button class="host-btn full">Ouvri kontwòl yo</button></form>
+<p id="hostStatus" role="status" class="host-hint"></p><p id="tiktokDetails" class="host-hint">TikTok: ap konekte…</p>
+<section class="host-section"><div class="host-game-status"><strong id="hostPhase">WAITING</strong><span id="hostRound">Manch 1</span><span id="hostParticipants">0 patisipan</span></div><div class="host-buttons"><button id="pauseBtn" class="host-btn" data-command="pause" disabled>Ⅱ Poz round</button><button id="nextBtn" class="host-btn primary" data-command="next" disabled>Kòmanse</button></div><p class="host-hint">Tiraj la o aza. Kontwòl yo pa chanje boules ki deja soti yo.</p><button id="hideControlsBtn" class="host-btn full">Kache panèl yo · H pou retounen</button><div class="host-buttons"><a id="captureLink" class="host-btn" target="_blank" rel="noopener">Lyen capture</a><a id="demoLink" class="host-btn" target="_blank" rel="noopener">Mòd tès apa</a></div></section>
+<form id="configForm" class="host-section"><h3>Round yo</h3><div class="host-fields"><label>Total chwa + boost (s)<input id="bettingDuration" name="bettingDuration" type="number" min="1" max="600" value="60" required></label><label>Boost nan fen (s)<input id="boostDuration" name="boostDuration" type="number" min="1" max="600" value="10" required></label><label>Popup lis gain yo (s)<input id="resultDuration" name="resultDuration" type="number" min="1" max="600" value="15" required></label><label>Ant round yo (s)<input id="nextRoundDelay" name="nextRoundDelay" type="number" min="1" max="600" value="5" required></label></div><label class="host-label" for="defaultStake">Miz pa tikè</label><input id="defaultStake" name="defaultStake" type="number" min="0.01" max="1000" step="0.01" value="10" required><label class="host-check"><input id="boostsEnabled" name="boostsEnabled" type="checkbox" checked> Aktive boosts</label><label class="host-check"><input id="selectionsDuringBoost" name="selectionsDuringBoost" type="checkbox" checked> Pèmèt korije chwa pandan boost</label><label class="host-check"><input id="feedVisible" name="feedVisible" type="checkbox" checked> Montre dènye aksyon yo</label><button class="host-btn full" id="saveConfigBtn" disabled>Anrejistre reglaj yo</button></form>
+<section class="host-section"><h3>Pale ak piblik la</h3><form id="announcementForm"><label class="sr-only" for="announcementText">Mesaj piblik</label><textarea id="announcementText" maxlength="160" rows="2" placeholder="Ekri yon mesaj pou moun yo…"></textarea><button class="host-btn full" id="announceBtn" disabled>Afiche mesaj la</button></form><div class="host-buttons"><button class="host-btn" data-announcement="Ekri nimewo boules ou yo nan kòmantè yo. Ann jwe ansanm!">Ann jwe!</button><button class="host-btn" data-announcement="Pataje live la! Envite zanmi ou vin jwe Lucky avèk nou!">Pataje!</button><button class="host-btn" data-announcement="">Retire</button></div><label class="host-check"><input type="checkbox" id="voiceEnabled"> Vwa pou anonse faz yo</label><button class="host-btn full" id="testVoiceBtn">Teste vwa a</button></section>
+<section class="host-section"><h3>Tikè & patisipan yo</h3><p class="host-hint" id="likeHelp">Se sèlman tap TikTok ki gen idantite ak ID evènman ki konte. Boost manyèl la la pou tès.</p><label class="sr-only" for="ticketUser">Chwazi yon patisipan</label><select id="ticketUser"><option value="">Chwazi yon patisipan</option></select><div class="host-buttons"><select id="manualMultiplier" aria-label="Boost manyèl"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option><option value="5">x5</option><option value="10">x10</option></select><button id="manualBoostBtn" class="host-btn" disabled>Bay boost</button></div><div id="ticketInspector"></div></section>
+<form id="demoForm" class="host-section" hidden><h3>Patisipan tès</h3><p class="host-hint">Sesyon sa a separe ak moun ki nan live la.</p><label class="host-label" for="demoUsername">Non tès</label><input id="demoUsername" value="zanmi" maxlength="64" required><label class="host-label" for="demoComment">Boules yo</label><input id="demoComment" value="4 8 17 25 31 42" maxlength="300" required><button class="host-btn full" id="demoSubmitBtn" disabled>Voye seleksyon tès la</button></form>
+</aside>
+<script src="/socket.io/socket.io.js"></script><script type="module" src="/lucky/client.js?v=20261026-resume3"></script>
+</body></html>
