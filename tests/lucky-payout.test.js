@@ -36,7 +36,7 @@ test('bonus x1/x2/x3 et boost appliqués une seule fois à la mise totale', () =
 test('règlement serveur: perdants à 0 et classement par montants gagnés, sans points', () => {
   const controller = new LuckyLiveRoundController({ room: 'payout', draw: () => ({ numbers, bonus: [1, 2] }) });
   controller.advance();
-  for (const [userId, comment] of [['lost', '1 2 3 4 5'], ['won', '1 2 3 4 5 35']]) controller.comment({ userId, username: userId, comment });
+  for (const [userId, comment] of [['lost', '1 2 3 4 5 48'], ['won', '1 2 3 4 5 35']]) controller.comment({ userId, username: userId, comment });
   controller.lock(); controller.beginDraw(); controller.finishDraw();
   assert.equal(controller.result.tickets.find(t => t.userId === 'lost').gain, 0);
   assert.equal(controller.result.tickets.find(t => t.userId === 'won').gain, 30);
