@@ -77,16 +77,15 @@ test('10. le tirage fun ne reçoit aucun paramètre financier, aucune sélection
 test('11. transition complète et gain virtuel nul sous six correspondances', () => {
   const { controller, event, events } = fixture();
   controller.comment(event()); controller.advance(); controller.advance(); controller.advance();
-  assert.equal(controller.phase, 'DRAWING'); controller.advance(); assert.equal(controller.phase, 'RESULT');
-  assert.equal(controller.result.tickets[0].hits.length, 4); assert.equal(controller.result.tickets[0].gain, 0); assert.equal(controller.result.financialPayout, false);
-  controller.advance(); controller.advance();
-  assert.equal(controller.phase, 'WAITING'); assert.equal(controller.roundNumber, 2);
+  assert.equal(controller.phase, 'DRAWING'); controller.advance(); assert.equal(controller.phase, 'BETTING');
+  assert.equal(controller.previousResult.result.tickets[0].hits.length, 4); assert.equal(controller.previousResult.result.tickets[0].gain, 0); assert.equal(controller.previousResult.result.financialPayout, false);
+  assert.equal(controller.tickets.size, 0); assert.equal(controller.roundNumber, 2);
   const phases = events.filter(item => item.event === 'lucky:round-state').map(item => item.data.snapshot.phase);
-  assert.deepEqual(phases, ['WAITING', 'BETTING', 'BOOST', 'LOCKED', 'DRAWING', 'RESULT', 'NEXT_ROUND', 'WAITING']);
+  assert.deepEqual(phases, ['WAITING', 'BETTING', 'BOOST', 'LOCKED', 'DRAWING', 'RESULT', 'BETTING']);
 });
 test('12. anciens roundIds, timestamps et doublons ne polluent pas le round suivant', () => {
   const f = fixture(); const old = f.event(); f.controller.comment(old);
-  f.controller.lock(); f.controller.advance(); f.controller.advance(); f.controller.advance(); f.jump(1); f.controller.advance(); f.controller.advance();
+  f.controller.lock(); f.controller.advance(); f.jump(1); f.controller.advance();
   assert.notEqual(f.controller.roundId, old.roundId);
   assert.equal(f.controller.comment(old).code, 'STALE_ROUND');
   assert.equal(f.controller.comment({ ...old, roundId: f.controller.roundId }).code, 'STALE_ROUND');
@@ -161,7 +160,7 @@ test('les likes anonymes/agrégés ne comptent pas et les batches attribués son
 test('le boost change le gain virtuel mais jamais les correspondances ni le multiplicateur du tirage', () => {
   const f = fixture(); f.controller.comment(f.event('1 2 3 4 5 35')); f.controller.comment(f.event('1 2 3 4 5 35', 'other'));
   f.controller.boost(f.event(), 10); f.controller.lock(); f.controller.advance(); f.controller.advance();
-  const [boosted, normal] = f.controller.result.tickets;
+  const [boosted, normal] = f.controller.previousResult.result.tickets;
   assert.deepEqual(boosted.hits, normal.hits);
   assert.equal(boosted.payoutMultiplier, normal.payoutMultiplier);
   assert.equal(boosted.gain, normal.gain * 10);
@@ -178,7 +177,8 @@ test('le tirage attend la fin de l’animation, sans compte à rebours visible',
   assert.equal(f.controller.revealedCount, 35);
   f.jump(1); f.controller.tick();
   assert.equal(f.controller.acknowledgeDrawFinished(f.controller.roundId, 35), false);
-  assert.equal(f.controller.phase, 'RESULT');
+  assert.equal(f.controller.phase, 'BETTING');
+  assert.equal(f.controller.roundNumber, 2);
 });
 test('un accusé d’animation prématuré, incomplet ou ancien ne termine pas un tirage', () => {
   const f = fixture(); f.controller.lock(); f.controller.advance();
@@ -191,7 +191,8 @@ test('un accusé d’animation prématuré, incomplet ou ancien ne termine pas u
   assert.equal(f.controller.acknowledgeDrawFinished(f.controller.roundId, 35), true);
   assert.equal(f.controller.phase, 'DRAWING');
   f.controller.tick();
-  assert.equal(f.controller.phase, 'RESULT');
+  assert.equal(f.controller.phase, 'BETTING');
+  assert.equal(f.controller.roundNumber, 2);
 });
 test('le mix audio est partagé par round et refuse les volumes invalides', () => {
   const f = fixture(); const round = f.controller.roundId;
