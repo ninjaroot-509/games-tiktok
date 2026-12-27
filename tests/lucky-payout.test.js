@@ -36,16 +36,16 @@ test('bonus x1/x2/x3 et boost appliqués une seule fois à la mise totale', () =
 test('règlement serveur: perdants à 0 et classement par montants gagnés, sans points', () => {
   const controller = new LuckyLiveRoundController({ room: 'payout', draw: () => ({ numbers, bonus: [1, 2] }) });
   controller.advance();
-  for (const [userId, comment] of [['lost', '1 2 3 4 5'], ['won', '1 2 3 4 5 35']]) controller.comment({ userId, username: userId, comment });
+  for (const [userId, comment] of [['lost', '1 2 3 4 5 48'], ['won', '1 2 3 4 5 35']]) controller.comment({ userId, username: userId, comment });
   controller.lock(); controller.beginDraw(); controller.finishDraw();
-  assert.equal(controller.result.tickets.find(t => t.userId === 'lost').gain, 0);
-  assert.equal(controller.result.tickets.find(t => t.userId === 'won').gain, 30);
-  assert.deepEqual(controller.result.winners.map(t => t.userId), ['won']);
-  assert.equal(controller.result.payoutMode, 'virtual-only');
-  assert.equal(controller.result.financialPayout, false);
+  assert.equal(controller.previousResult.result.tickets.find(t => t.userId === 'lost').gain, 0);
+  assert.equal(controller.previousResult.result.tickets.find(t => t.userId === 'won').gain, 30);
+  assert.deepEqual(controller.previousResult.result.winners.map(t => t.userId), ['won']);
+  assert.equal(controller.previousResult.result.payoutMode, 'virtual-only');
+  assert.equal(controller.previousResult.result.financialPayout, false);
   assert.equal(controller.leaderboard()[0].gain, 30);
   assert.equal(controller.leaderboard()[0].username, 'won');
   assert.equal(controller.leaderboard()[1].gain, 0);
   assert.equal(controller.leaderboard()[0].points, undefined);
-  assert.equal(controller.result.tickets[0].points, undefined);
+  assert.equal(controller.previousResult.result.tickets[0].points, undefined);
 });
