@@ -57,7 +57,7 @@ test('15. reconnexion Socket.IO restaure le round, les tickets et les boosts, av
     await command('config', { bettingDuration: 600, boostDuration: 600 });
     assert.equal((await command('audio', { effects: 0.15, muted: false })).ok, true);
     await command('next'); assert.equal(snapshot.phase, 'BETTING');
-    const ticket = (await command('demo-comment', { username: 'zanmi', comment: '4 8 17 25' })).ticket;
+    const ticket = (await command('demo-comment', { username: 'zanmi', comment: '4 8 17 25 40 41' })).ticket;
     assert.equal(ticket.stake, 10);
     const boost = await command('manual-boost', { userId: ticket.userId, multiplier: 3 }); assert.equal(boost.ticket.stake, 30);
     const originalRound = snapshot.roundId;
